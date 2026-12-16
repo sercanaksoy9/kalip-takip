@@ -11,3 +11,4 @@ toolbarMode = "minimal"
 
 [server]
 headless = true
+maxUploadSize = 10
