@@ -29,13 +29,13 @@ c = st.columns(3)
 with c[0]:
     tile("Yeni kalıp kaydı", "Teknik Ofis",
          sum(1 for r in rows if r.get("to_tarih") and r["to_tarih"].strftime("%Y-%m") == today.strftime("%Y-%m")),
-         "bu ay", "views/teknik_ofis.py")
+         "bu ay", "views/teknik_kalip.py")
 with c[1]:
-    tile("Kalıp geliş ve durum", "Kalıphane", k["bitmedi"], "bekleyen", "views/kaliphane.py")
+    tile("Kalıp geliş ve durum", "Kalıphane", k["bitmedi"], "bekleyen", "views/eski_kaliphane.py")
 with c[2]:
-    tile("Test ve numune onayı", "Pres ve Kalite",
+    tile("Test ve numune onayı", "Kalite",
          sum(1 for r in rows if (r.get("gelis") or r.get("durum") != "BİTMEDİ") and r.get("numune") != "OK"),
-         "bekleyen", "views/pres_kalite.py")
+         "bekleyen", "views/kalite.py")
 
 st.subheader("Raporlama")
 c = st.columns(3)
@@ -50,8 +50,8 @@ with c[2]:
 
 st.subheader("Bölüm linkleri")
 st.caption("Her bölüme kendi linkini gönderin. Adres çubuğundaki uygulama adresinin sonuna aşağıdaki yolu ekleyin.")
-st.table({"Bölüm": ["Teknik Ofis", "Kalıphane", "Pres ve Kalite", "KPI panosu"],
-          "Link sonu": ["/teknik-ofis", "/kaliphane", "/test-numune", "/rapor"]})
+st.table({"Bölüm": ["Teknik Ofis ve Kalıphane", "Kalite", "KPI panosu"],
+          "Link sonu": ["/teknik-ofis", "/kalite", "/rapor"]})
 if store.mode.startswith("Yerel"):
     st.warning("Deneme modundasınız: veriler yalnızca bu sunucuda tutuluyor. Canlı kullanım için "
                "Streamlit secrets'a Supabase bilgilerini girin (README).")

@@ -7,13 +7,17 @@ pages = {
         st.Page("views/home.py", title="Ana sayfa", default=True),
     ],
     "Veri girişi": [
-        st.Page("views/teknik_ofis.py", title="Teknik Ofis", url_path="teknik-ofis"),
-        st.Page("views/kaliphane.py", title="Kalıphane", url_path="kaliphane"),
-        st.Page("views/pres_kalite.py", title="Pres ve Kalite", url_path="test-numune"),
+        st.Page("views/teknik_kalip.py", title="Teknik Ofis ve Kalıphane", url_path="teknik-ofis"),
+        st.Page("views/kalite.py", title="Kalite", url_path="kalite"),
     ],
     "Raporlama": [
         st.Page("views/rapor.py", title="KPI panosu", url_path="rapor"),
         st.Page("views/liste.py", title="Kalıp listesi", url_path="liste"),
+    ],
+    # Eski linkler kırılmasın diye gizli yönlendirmeler
+    "": [
+        st.Page("views/eski_kaliphane.py", title="Kalıphane", url_path="kaliphane", visibility="hidden"),
+        st.Page("views/eski_test_numune.py", title="Pres ve Kalite", url_path="test-numune", visibility="hidden"),
     ],
 }
 st.navigation(pages).run()

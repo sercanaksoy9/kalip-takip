@@ -8,13 +8,7 @@ import rules
 import storage
 import ui
 
-store = storage.get_store()
-ui.header("Kalıphane", store.mode)
-kisi = ui.kisi_sidebar()
-st.title("Kalıphane: geliş ve kalıp durumu")
-st.caption("Listeden kalıbı seçin, geliş tarihini ve durumu işleyin.")
-if not ui.gate("kaliphane", "Kalıphane"):
-    st.stop()
+# Teknik Ofis ve Kalıphane sayfası (views/teknik_kalip.py) store ve kisi değişkenlerini verir.
 
 today = date.today()
 rows = storage.load_all()

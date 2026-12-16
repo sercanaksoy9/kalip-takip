@@ -4,9 +4,8 @@ Yeni kalıp sürecinde üç bölümün veri girdiği, verinin Supabase'de (Postg
 
 | Bölüm | Sayfa | Link sonu | Girdiği veri |
 |---|---|---|---|
-| Teknik Ofis | Teknik Ofis | `/teknik-ofis` | Kod, müşteri, neden, firma, ebat, bolster, onay / işlem / termin tarihi |
-| Kalıphane | Kalıphane | `/kaliphane` | Geliş tarihi, kalıp durumu, bolster, not |
-| Pres ve Kalite | Pres ve Kalite | `/test-numune` | Test 1-6 (tarih, sonuç, not), numune termini, numune OK/NOK, NOK nedeni |
+| Teknik Ofis ve Kalıphane | Teknik Ofis / Kalıphane | `/teknik-ofis` | Kalıp kaydı (kod, müşteri, neden, firma, ebat, bolster, tarihler) ve geliş / durum |
+| Kalite | Kalite | `/kalite` | Test 1-6 (tarih, sonuç, not), numune termini, numune OK/NOK, NOK nedeni |
 | Yönetim | KPI panosu / Kalıp listesi | `/rapor`, `/liste` | Rapor ve Excel'e aktarma |
 
 ## Doğrulama kuralları (rules.py)
@@ -33,7 +32,7 @@ Yeni kalıp sürecinde üç bölümün veri girdiği, verinin Supabase'de (Postg
    - Main file path: `app.py`
    - App URL: örn. `yuda-kalip`
 3. **Advanced settings → Python 3.12** seçin ve **Secrets** alanına `.streamlit/secrets.toml.example` içeriğini yapıştırın. `url` için Supabase → Project Settings → API → Project URL; `key` değerine Supabase'deki **service_role** anahtarını yazın: Supabase → Project `yuda` → Project Settings → API Keys → `service_role` → Reveal.
-4. **Deploy**'a basın. Bölüm linkleri şöyle olur: `https://yuda-kalip.streamlit.app/kaliphane` vb.
+4. **Deploy**'a basın. Bölüm linkleri şöyle olur: `https://yuda-kalip.streamlit.app/kalite` vb.
 5. Erişim: App → Settings → Sharing. Uygulamayı "Only specific people" yapıp e-posta ekleyebilirsiniz. Ya da herkese açık bırakıp `[pins]` ile bölüm şifresi kullanabilirsiniz.
 
 ## Yerelde çalıştırma

@@ -74,7 +74,7 @@ def gate(bolum_key: str, bolum_adi: str) -> bool:
         pins = dict(st.secrets.get("pins", {}))
     except Exception:
         pins = {}
-    alias = {"test-numune": ["kalite", "pres-kalite", "pres"], "teknik-ofis": ["teknik_ofis"]}
+    alias = {"kalite": ["test-numune", "pres-kalite", "pres"], "teknik-ofis": ["teknik_ofis", "teknik-kalip", "kaliphane"]}
     pin = pins.get(bolum_key) or next((pins[a] for a in alias.get(bolum_key, []) if a in pins), None)
     if not pin or st.session_state.get(f"ok_{bolum_key}"):
         return True

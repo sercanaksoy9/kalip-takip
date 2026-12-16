@@ -7,13 +7,7 @@ import rules
 import storage
 import ui
 
-store = storage.get_store()
-ui.header("Teknik Ofis", store.mode)
-kisi = ui.kisi_sidebar()
-st.title("Teknik Ofis: kalıp kaydı")
-st.caption("Kalıp siparişini burada açın. Kod benzersizdir; aynı kodla ikinci kayıt açılamaz.")
-if not ui.gate("teknik-ofis", "Teknik Ofis"):
-    st.stop()
+# Teknik Ofis ve Kalıphane sayfası (views/teknik_kalip.py) store ve kisi değişkenlerini verir.
 
 rows = storage.load_all()
 by = {r["kod"]: r for r in rows}

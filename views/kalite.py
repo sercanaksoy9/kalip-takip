@@ -8,12 +8,12 @@ import storage
 import ui
 
 store = storage.get_store()
-ui.header("Pres ve Kalite", store.mode)
+ui.header("Kalite", store.mode)
 kisi = ui.kisi_sidebar()
-st.title("Pres ve Kalite: test ve numune")
+st.title("Kalite: test ve numune")
 st.caption("Her deneme basımını tarih ve sonucuyla girin, numune onayını kalite verir. "
            "Numune OK olunca kalıp durumu HAZIR olur.")
-if not ui.gate("test-numune", "Pres ve Kalite"):
+if not ui.gate("kalite", "Kalite"):
     st.stop()
 
 rows = storage.load_all()
@@ -89,6 +89,6 @@ with sag:
         else:
             durum = rules.next_durum(r.get("durum") or "BİTMEDİ", numune, len(tests))
             store.update(r["kod"], {**v, "durum": durum, "ts_by": kisi, "ts_at": datetime.now(timezone.utc).isoformat()})
-            store.log(r["kod"], "Pres ve Kalite", kisi, {**v, "durum": durum})
+            store.log(r["kod"], "Kalite", kisi, {**v, "durum": durum})
             storage.refresh()
             st.success(f"{r['kod']} güncellendi, durum: {durum}")
