@@ -39,7 +39,7 @@ def excel_rows(L):
         for j in range(6):
             o[f"TEST {j+1}"] = T[j]["tarih"] if j < len(T) else None
             o[f"TEST {j+1} SONUÇ"] = T[j]["sonuc"] if j < len(T) else None
-        o.update({"TEST SAYISI": len(T), "NUMUNE DURUMU": r.get("numune"), "NOK NEDENİ": r.get("nok_neden"),
+        o.update({"TEST SAYISI": len(T), "NUMUNE DURUMU": r.get("numune"), "PİXERA RAPORU": r.get("rapor_n") or 0, "NOK NEDENİ": r.get("nok_neden"),
                   "KALIPHANE NOTU": r.get("kh_not"), "TO GİREN": r.get("to_by"), "KALIPHANE GİREN": r.get("kh_by"),
                   "TEST GİREN": r.get("ts_by")})
         out.append(o)
@@ -76,6 +76,6 @@ def build_xlsx(L) -> bytes:
 st.download_button("Excel'e aktar", build_xlsx(L), file_name=f"Kalip_Raporu_{today:%Y-%m-%d}.xlsx",
                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")
 view = excel_rows(L)[["KALIP KODU", "MÜŞTERİ", "YAPAN FİRMA", "YAPILIŞ NEDENİ", "KALIP EBATI", "TEKNİK OFİS İŞLEM TARİHİ",
-                      "KALIP TERMİNİ", "GELİŞ TARİHİ", "KALIP DURUMU", "TEST SAYISI", "NUMUNE DURUMU"]] if L else pd.DataFrame()
+                      "KALIP TERMİNİ", "GELİŞ TARİHİ", "KALIP DURUMU", "TEST SAYISI", "NUMUNE DURUMU", "PİXERA RAPORU"]] if L else pd.DataFrame()
 st.dataframe(ui.clean(view), hide_index=True, width="stretch", height=560)
 st.caption(f"{len(L)} kayıt")

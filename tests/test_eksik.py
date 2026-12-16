@@ -57,3 +57,11 @@ def test_pres_bos_uyarisi():
     assert (eksik.TK, "Pres") in alanlar(base(pres=None))
     assert (eksik.TK, "Pres") not in alanlar(base(pres=None, durum="HAZIR", gelis=date(2026, 12, 5),
                                                    numune_termin=T, numune="OK", testler=[{"tarih": T}]))
+
+
+def test_pixera_uyarisi_sadece_portal_kayitlarinda():
+    r = base(gelis=date(2026, 12, 2), durum="HAZIR", numune_termin=date(2026, 12, 30), numune="OK",
+             testler=[{"tarih": date(2026, 12, 3)}], rapor_n=0, ts_at="2026-12-16T10:00:00Z")
+    assert (eksik.KA, "Pixera raporu") in alanlar(r)
+    assert (eksik.KA, "Pixera raporu") not in alanlar({**r, "rapor_n": 1})
+    assert (eksik.KA, "Pixera raporu") not in alanlar({**r, "ts_at": None})

@@ -73,6 +73,8 @@ def kontrol(r: dict, today: date | None = None) -> list[Eksik]:
         add(KA, "Numune durumu", f"Numune termini {(today - nt).days} gün geçti, sonuç yok", KRITIK)
     if r.get("numune") == "OK" and not tests:
         add(KA, "Test 1", "Numune OK ama test tarihi yok", KRITIK)
+    if r.get("numune") == "OK" and r.get("ts_at") and not r.get("rapor_n"):
+        add(KA, "Pixera raporu", "Numune OK ama Pixera raporu yüklenmemiş")
     if r.get("numune") == "NOK" and not (r.get("nok_neden") or "").strip():
         add(KA, "NOK nedeni", "Numune NOK ama neden yazılmamış")
     if durum == "HAZIR" and not r.get("numune"):

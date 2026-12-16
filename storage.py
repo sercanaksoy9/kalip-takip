@@ -68,6 +68,15 @@ def _retry(fn, tries: int = 3, wait: float = 1.5):
             time.sleep(wait * (i + 1))
 
 
+RAPOR, BUCKET = "kalip_rapor", "pixera"
+RAPOR_MAX_MB = 10
+
+
+def rapor_yolu(kod: str, test_no) -> str:
+    import uuid
+    return f"{kod}/test{test_no or 0}_{datetime.now(timezone.utc):%Y%m%d%H%M%S}_{uuid.uuid4().hex[:6]}.pdf"
+
+
 class SupabaseStore:
     mode = "Supabase"
 
@@ -85,8 +94,40 @@ class SupabaseStore:
                          .range(start, start + 999).execute())
             rows += res.data
             if len(res.data) < 1000:
-                return [_decode(r) for r in rows]
+                break
             start += 1000
+        sayi = self.rapor_sayilari()
+        out = [_decode(r) for r in rows]
+        for r in out:
+            r["rapor_n"] = sayi.get(r["kod"], 0)
+        return out
+
+    # --- Pixera raporları (Supabase Storage, private bucket)
+    def rapor_sayilari(self) -> dict:
+        try:
+            data = _retry(lambda: self.c.table(RAPOR).select("kod").limit(10000).execute()).data
+        except Exception:
+            return {}
+        out: dict = {}
+        for d in data:
+            out[d["kod"]] = out.get(d["kod"], 0) + 1
+        return out
+
+    def raporlar(self, kod: str) -> list[dict]:
+        return _retry(lambda: self.c.table(RAPOR).select("*").eq("kod", kod).order("at", desc=True).execute()).data
+
+    def rapor_ekle(self, kod: str, test_no, ad: str, data: bytes, kisi: str) -> None:
+        yol = rapor_yolu(kod, test_no)
+        _retry(lambda: self.c.storage.from_(BUCKET).upload(yol, data, {"content-type": "application/pdf"}))
+        _retry(lambda: self.c.table(RAPOR).insert({"kod": kod, "test_no": test_no, "dosya": yol, "ad": ad,
+                                                   "boyut": len(data), "yukleyen": kisi}).execute())
+
+    def rapor_indir(self, yol: str) -> bytes:
+        return _retry(lambda: self.c.storage.from_(BUCKET).download(yol))
+
+    def rapor_sil(self, rid: int, yol: str) -> None:
+        _retry(lambda: self.c.storage.from_(BUCKET).remove([yol]))
+        _retry(lambda: self.c.table(RAPOR).delete().eq("id", rid).execute())
 
     def exists(self, kod: str) -> bool:
         return bool(_retry(lambda: self.c.table(TABLE).select("kod").eq("kod", kod).execute()).data)
@@ -123,6 +164,8 @@ class SqliteStore:
         with self._con() as c:
             c.execute(f"create table if not exists {TABLE} ({', '.join(self.COLS)}, primary key(kod))")
             c.execute(f"create table if not exists {LOG} (kod, bolum, kisi, degisiklik, at)")
+            c.execute(f"create table if not exists {RAPOR} (id integer primary key autoincrement, kod, tur, test_no, "
+                      f"dosya, ad, boyut, yukleyen, at)")
             have = {r[1] for r in c.execute(f"pragma table_info({TABLE})")}
             for col in self.COLS:
                 if col not in have:
@@ -138,7 +181,11 @@ class SqliteStore:
     def all(self) -> list[dict]:
         with self._con() as c:
             c.row_factory = sqlite3.Row
-            return [_decode(dict(r)) for r in c.execute(f"select * from {TABLE} order by coalesce(no, 1e9), created_at")]
+            out = [_decode(dict(r)) for r in c.execute(f"select * from {TABLE} order by coalesce(no, 1e9), created_at")]
+        sayi = self.rapor_sayilari()
+        for r in out:
+            r["rapor_n"] = sayi.get(r["kod"], 0)
+        return out
 
     def exists(self, kod: str) -> bool:
         with self._con() as c:
@@ -166,6 +213,36 @@ class SqliteStore:
         with self._con() as c:
             c.execute(f"insert into {LOG} values (?,?,?,?,?)",
                       (kod, bolum, kisi, json.dumps(_encode(degisiklik), ensure_ascii=False), _now()))
+
+    def _rdir(self):
+        d = Path(self.path).parent / "pixera"
+        d.mkdir(exist_ok=True)
+        return d
+
+    def rapor_sayilari(self) -> dict:
+        with self._con() as c:
+            return dict(c.execute(f"select kod, count(*) from {RAPOR} group by kod").fetchall())
+
+    def raporlar(self, kod: str) -> list[dict]:
+        with self._con() as c:
+            c.row_factory = sqlite3.Row
+            return [dict(r) for r in c.execute(f"select * from {RAPOR} where kod=? order by at desc", (kod,))]
+
+    def rapor_ekle(self, kod: str, test_no, ad: str, data: bytes, kisi: str) -> None:
+        yol = rapor_yolu(kod, test_no)
+        f = self._rdir() / yol.replace("/", "__")
+        f.write_bytes(data)
+        with self._con() as c:
+            c.execute(f"insert into {RAPOR} (kod, tur, test_no, dosya, ad, boyut, yukleyen, at) values (?,?,?,?,?,?,?,?)",
+                      (kod, "pixera", test_no, yol, ad, len(data), kisi, _now()))
+
+    def rapor_indir(self, yol: str) -> bytes:
+        return (self._rdir() / yol.replace("/", "__")).read_bytes()
+
+    def rapor_sil(self, rid: int, yol: str) -> None:
+        (self._rdir() / yol.replace("/", "__")).unlink(missing_ok=True)
+        with self._con() as c:
+            c.execute(f"delete from {RAPOR} where id=?", (rid,))
 
     def history(self, kod: str) -> list[dict]:
         with self._con() as c:

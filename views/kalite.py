@@ -34,7 +34,8 @@ with sol:
     L.sort(key=lambda r: r.get("gelis") or date.max)
     df = pd.DataFrame([{"Kod": r["kod"], "Müşteri": r.get("musteri"), "Firma": r.get("firma"), "Geliş": r.get("gelis"),
                         "Test": len(r["testler"]), "Son test": r["testler"][-1]["tarih"] if r["testler"] else None,
-                        "Numune": r.get("numune") or "–"} for r in L])
+                        "Numune": r.get("numune") or "–",
+                        "Pixera": f"✓ {r['rapor_n']}" if r.get("rapor_n") else "–"} for r in L])
     if df.empty:
         st.info("Sonuç bekleyen kalıp yok.")
         sel_kod = None
@@ -98,3 +99,57 @@ with sag:
             store.log(r["kod"], "Kalite", kisi, {**v, "durum": durum})
             storage.refresh()
             st.success(f"{r['kod']} güncellendi, durum: {durum}")
+
+    # ---- Pixera raporu (PDF)
+    st.markdown("---")
+    st.markdown("**Pixera raporu (PDF)**")
+    try:
+        mevcut = store.raporlar(r["kod"])
+    except Exception as e:
+        mevcut = []
+        st.error(f"Raporlar okunamadı: {str(e)[:200]}")
+    if mevcut:
+        for x in mevcut:
+            a, b, c = st.columns([6, 2, 2], vertical_alignment="center")
+            a.markdown(f":material/picture_as_pdf: **{ui.esc(x.get('ad') or 'rapor.pdf')}**  \n"
+                       f"<small>Test {x.get('test_no') or '–'} · {round((x.get('boyut') or 0) / 1024)} KB · "
+                       f"{ui.esc(x.get('yukleyen') or '')} · {str(x.get('at') or '')[:16].replace('T', ' ')}</small>",
+                       unsafe_allow_html=True)
+            if b.button("Hazırla", key=f"pd_{x['id']}", help="Dosyayı indirmeye hazırla"):
+                st.session_state[f"pdf_{x['id']}"] = store.rapor_indir(x["dosya"])
+            if st.session_state.get(f"pdf_{x['id']}"):
+                b.download_button("İndir", st.session_state[f"pdf_{x['id']}"], file_name=x.get("ad") or "pixera.pdf",
+                                  mime="application/pdf", key=f"dl_{x['id']}")
+            if c.button("Sil", key=f"rs_{x['id']}", icon=":material/delete:"):
+                store.rapor_sil(x["id"], x["dosya"])
+                store.log(r["kod"], "Kalite", kisi, {"pixera_silindi": x.get("ad")})
+                storage.refresh()
+                st.rerun()
+    else:
+        st.caption("Bu kalıba henüz Pixera raporu yüklenmedi.")
+    with st.form(f"px_{r['kod']}", clear_on_submit=True):
+        u1, u2 = st.columns([3, 1])
+        dosya = u1.file_uploader(f"PDF yükle (en fazla {storage.RAPOR_MAX_MB} MB)", type=["pdf"], key=f"up_{r['kod']}")
+        n_test = max(1, len(r["testler"] or []))
+        test_no = u2.selectbox("Test no", list(range(1, 7)), index=n_test - 1)
+        yukle = st.form_submit_button("Raporu yükle", icon=":material/upload:")
+    if yukle:
+        if not kisi:
+            st.error("Soldaki menüden adınızı girin.")
+        elif not dosya:
+            st.error("PDF dosyası seçin.")
+        else:
+            data = dosya.getvalue()
+            if not data.startswith(b"%PDF"):
+                st.error("Dosya PDF değil.")
+            elif len(data) > storage.RAPOR_MAX_MB * 1024 * 1024:
+                st.error(f"Dosya {storage.RAPOR_MAX_MB} MB'tan büyük.")
+            else:
+                try:
+                    store.rapor_ekle(r["kod"], test_no, dosya.name, data, kisi)
+                    store.log(r["kod"], "Kalite", kisi, {"pixera_yuklendi": dosya.name, "test_no": test_no})
+                    storage.refresh()
+                    st.success(f"{dosya.name} yüklendi (Test {test_no}).")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Yüklenemedi: {str(e)[:300]}")
