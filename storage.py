@@ -52,6 +52,22 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+TRANSIENT = ("pgrst002", "schema cache", "503", "502", "504", "timeout", "timed out",
+             "connection reset", "remoteprotocolerror", "temporarily")
+
+
+def _retry(fn, tries: int = 3, wait: float = 1.5):
+    """Geçici Supabase hatalarında (PGRST002, 5xx, zaman aşımı) birkaç kez yeniden dener."""
+    import time
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            if i == tries - 1 or not any(t in str(e).lower() for t in TRANSIENT):
+                raise
+            time.sleep(wait * (i + 1))
+
+
 class SupabaseStore:
     mode = "Supabase"
 
@@ -65,20 +81,21 @@ class SupabaseStore:
     def all(self) -> list[dict]:
         rows, start = [], 0
         while True:
-            res = self.c.table(TABLE).select("*").order("no", nullsfirst=False).range(start, start + 999).execute()
+            res = _retry(lambda: self.c.table(TABLE).select("*").order("no", nullsfirst=False)
+                         .range(start, start + 999).execute())
             rows += res.data
             if len(res.data) < 1000:
                 return [_decode(r) for r in rows]
             start += 1000
 
     def exists(self, kod: str) -> bool:
-        return bool(self.c.table(TABLE).select("kod").eq("kod", kod).execute().data)
+        return bool(_retry(lambda: self.c.table(TABLE).select("kod").eq("kod", kod).execute()).data)
 
     def insert(self, row: dict) -> None:
-        self.c.table(TABLE).insert(_encode(row)).execute()
+        _retry(lambda: self.c.table(TABLE).insert(_encode(row)).execute())
 
     def update(self, kod: str, fields: dict) -> None:
-        self.c.table(TABLE).update(_encode(fields)).eq("kod", kod).execute()
+        _retry(lambda: self.c.table(TABLE).update(_encode(fields)).eq("kod", kod).execute())
 
     def log(self, kod: str, bolum: str, kisi: str, degisiklik: dict) -> None:
         try:
@@ -88,7 +105,8 @@ class SupabaseStore:
             pass
 
     def history(self, kod: str) -> list[dict]:
-        return self.c.table(LOG).select("*").eq("kod", kod).order("at", desc=True).limit(50).execute().data
+        return _retry(lambda: self.c.table(LOG).select("*").eq("kod", kod).order("at", desc=True)
+                      .limit(50).execute()).data
 
 
 class SqliteStore:
@@ -205,12 +223,16 @@ def _store(fp: str, url: str, key: str, problem: str):
     if url and key:
         try:
             store = SupabaseStore(url, key)
-            store.c.table(TABLE).select("kod", count="exact").limit(1).execute()
+            _retry(lambda: store.c.table(TABLE).select("kod", count="exact").limit(1).execute())
             return store
         except Exception as e:
             msg = str(e)
             low = msg.lower()
-            if "invalid api key" in low or "401" in low or "jwt" in low or "unauthorized" in low:
+            if "pgrst002" in low or "schema cache" in low:
+                problem = ("Supabase Data API veritabanını okuyamıyor (PGRST002). Supabase panelinde "
+                           "Integrations > Data API: 'Enable Data API' açık olmalı ve Exposed schemas listesinde "
+                           "'public' bulunmalı. Ayarı kaydedip 1 dakika sonra 'Yeniden dene'ye basın.")
+            elif "invalid api key" in low or "401" in low or "jwt" in low or "unauthorized" in low:
                 problem = "Supabase anahtarı reddedildi (Invalid API key). Anahtarı yeniden kopyalayın; başında/sonunda boşluk olmasın."
             elif "does not exist" in low or "42p01" in low or "pgrst205" in low:
                 problem = "Supabase'e bağlanıldı ama 'kalip' tablosu bulunamadı. URL doğru projeyi (yuda) gösteriyor mu?"
