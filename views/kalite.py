@@ -62,11 +62,12 @@ with sag:
     eski = r["testler"] or []
     with st.form(f"ts_{r['kod']}"):
         st.markdown("**Test üretim tarihi**")
+        st.caption("Test 1 zorunlu. Test 2-6 yalnızca numune OK çıkmadıysa girilir.")
         cols = st.columns(3)
         tarihler = []
         for i in range(6):
             d0 = eski[i]["tarih"] if i < len(eski) else None
-            tarihler.append(cols[i % 3].date_input(f"Test {i + 1}", value=d0, format="DD.MM.YYYY", key=f"t{i}_{r['kod']}"))
+            tarihler.append(cols[i % 3].date_input("Test 1 *" if i == 0 else f"Test {i + 1}", value=d0, format="DD.MM.YYYY", key=f"t{i}_{r['kod']}"))
         st.markdown("**Numune durumu**")
         opts = ["", "OK", "NOK"]
         numune = st.segmented_control("OK / NOK", opts[1:], default=r.get("numune") or None, key=f"num_{r['kod']}")
@@ -76,6 +77,8 @@ with sag:
     if ok:
         numune = numune or ""
         errs = {}
+        if not tarihler[0]:
+            errs["test1"] = "Test 1 tarihi zorunlu"
         son = max([i for i, d in enumerate(tarihler) if d] + [-1])
         if any(not tarihler[i] for i in range(son)):
             errs["sira"] = "Testleri sırayla girin (ör. Test 2 boşken Test 3 girilemez)"
