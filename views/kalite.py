@@ -11,7 +11,7 @@ store = storage.get_store()
 ui.header("Kalite", store.mode)
 kisi = ui.kisi_sidebar()
 st.title("Kalite: test ve numune")
-st.caption("Her deneme basımını tarih ve sonucuyla girin, numune onayını kalite verir. "
+st.caption("Test 1-6 üretim tarihlerini sırayla girin, ardından numune durumunu OK veya NOK işaretleyin. "
            "Numune OK olunca kalıp durumu HAZIR olur.")
 if not ui.gate("kalite", "Kalite"):
     st.stop()
@@ -52,36 +52,36 @@ with sag:
         st.stop()
     st.subheader(r["kod"])
     ui.obj_head(r)
+    if r.get("numune_termin"):
+        st.caption(f"Numune termini: {ui.fmt(r['numune_termin'])} (Teknik Ofis ve Kalıphane girer)")
     if not r.get("gelis"):
         st.warning("Kalıphane geliş tarihi girilmemiş. Önce kalıphane kaydı tamamlanmalı.")
-    st.markdown("**Deneme basımları** (en fazla 6; satır eklemek için tablonun altındaki + işareti)")
-    tdf = pd.DataFrame(r["testler"] or [], columns=["tarih", "sonuc", "not"])
-    tdf["tarih"] = pd.to_datetime(tdf["tarih"])
-    ed = st.data_editor(
-        tdf, num_rows="dynamic", hide_index=True, width="stretch", key=f"ed_{r['kod']}",
-        column_config={
-            "tarih": st.column_config.DateColumn("Tarih", format="DD.MM.YYYY", required=True),
-            "sonuc": st.column_config.SelectboxColumn("Sonuç", options=rules.TEST_SONUC),
-            "not": st.column_config.TextColumn("Not (pres no, hata)"),
-        })
+    eski = r["testler"] or []
     with st.form(f"ts_{r['kod']}"):
-        c1, c2 = st.columns(2)
-        numune_termin = c1.date_input("Numune termin tarihi", value=r.get("numune_termin"), format="DD.MM.YYYY")
+        st.markdown("**Test üretim tarihi**")
+        cols = st.columns(3)
+        tarihler = []
+        for i in range(6):
+            d0 = eski[i]["tarih"] if i < len(eski) else None
+            tarihler.append(cols[i % 3].date_input(f"Test {i + 1}", value=d0, format="DD.MM.YYYY", key=f"t{i}_{r['kod']}"))
+        st.markdown("**Numune durumu**")
         opts = ["", "OK", "NOK"]
-        numune = c2.selectbox("Numune durumu", opts, index=opts.index(r.get("numune") or ""),
-                              format_func=lambda x: x or "Sonuç yok")
-        nok_neden = st.text_area("NOK nedeni / düzeltme", value=r.get("nok_neden") or "", height=80,
-                                 placeholder="Örn. et kalınlığı tolerans dışı, köşe dolmuyor")
+        numune = st.segmented_control("OK / NOK", opts[1:], default=r.get("numune") or None, key=f"num_{r['kod']}")
+        nok_neden = st.text_area("NOK nedeni", value=r.get("nok_neden") or "", height=70,
+                                 placeholder="NOK ise zorunlu. Örn. et kalınlığı tolerans dışı")
         ok = st.form_submit_button("Kaydet", type="primary")
     if ok:
+        numune = numune or ""
+        errs = {}
+        son = max([i for i, d in enumerate(tarihler) if d] + [-1])
+        if any(not tarihler[i] for i in range(son)):
+            errs["sira"] = "Testleri sırayla girin (ör. Test 2 boşken Test 3 girilemez)"
         tests = []
-        for _, t in ed.iterrows():
-            d = t["tarih"]
-            d = None if pd.isna(d) else pd.Timestamp(d).date()
-            tests.append({"tarih": d, "sonuc": t.get("sonuc") or "", "not": (t.get("not") or "").strip()})
-        tests = [t for t in tests if t["tarih"] or t["sonuc"] or t["not"]]
-        v = {"testler": tests, "numune": numune, "nok_neden": nok_neden.strip(), "numune_termin": numune_termin}
-        errs = rules.validate_ts(v, r)
+        for i, d in enumerate(tarihler[:son + 1]):
+            prev = eski[i] if i < len(eski) else {}
+            tests.append({"tarih": d, "sonuc": prev.get("sonuc") or "", "not": prev.get("not") or ""})
+        v = {"testler": tests, "numune": numune, "nok_neden": nok_neden.strip()}
+        errs.update(rules.validate_ts(v, r))
         if not kisi:
             errs["kisi"] = "Soldaki menüden adınızı girin"
         if errs:

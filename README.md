@@ -4,8 +4,8 @@ Yeni kalıp sürecinde üç bölümün veri girdiği, verinin Supabase'de (Postg
 
 | Bölüm | Sayfa | Link sonu | Girdiği veri |
 |---|---|---|---|
-| Teknik Ofis ve Kalıphane | Teknik Ofis / Kalıphane | `/teknik-ofis` | Kalıp kaydı (kod, müşteri, neden, firma, ebat, bolster, tarihler) ve geliş / durum |
-| Kalite | Kalite | `/kalite` | Test 1-6 (tarih, sonuç, not), numune termini, numune OK/NOK, NOK nedeni |
+| Teknik Ofis ve Kalıphane | Teknik Ofis / Kalıphane | `/teknik-ofis` | NO, onay, TO tarihi, müşteri, kod, firma, neden, ebat, bolster, durum, termin, geliş, numune termini |
+| Kalite | Kalite | `/kalite` | Test 1-6 üretim tarihi, numune durumu OK/NOK, NOK nedeni |
 | Yönetim | KPI panosu / Kalıp listesi | `/rapor`, `/liste` | Rapor ve Excel'e aktarma |
 
 ## Doğrulama kuralları (rules.py)
