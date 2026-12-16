@@ -1,0 +1,89 @@
+import io
+from datetime import date
+
+import pandas as pd
+import streamlit as st
+
+import kpi
+import presler
+import storage
+import ui
+
+store = storage.get_store()
+ui.header("Pres bazında analiz", store.mode)
+ui.kisi_sidebar()
+today = date.today()
+rows = storage.load_all()
+
+st.title("Pres bazında kalıp analizi")
+st.caption("Pres alanı Teknik Ofis ve Kalıphane formundan girilir. Ortak kalıp (ör. Pres 6 ve Pres 8) her iki presin "
+           "satırında sayılır, toplam satırında bir kez sayılır.")
+
+c = st.columns(3)
+fir = c[0].selectbox("Firma", ["Tümü"] + sorted({r["firma"] for r in rows if r.get("firma")}))
+d1 = c[1].date_input("TO tarihi başlangıç", value=None, format="DD.MM.YYYY")
+d2 = c[2].date_input("TO tarihi bitiş", value=None, format="DD.MM.YYYY")
+L = [r for r in rows if (fir == "Tümü" or r.get("firma") == fir)
+     and (not d1 or (r.get("to_tarih") and r["to_tarih"] >= d1)) and (not d2 or (r.get("to_tarih") and r["to_tarih"] <= d2))]
+
+girilen = [r for r in L if presler.ayir(r.get("pres"))]
+ortak = [r for r in girilen if len(presler.ayir(r["pres"])) > 1]
+cards = [ui.kpi_card("Pres girilen kalıp", len(girilen), f"{len(L) - len(girilen)} kalıpta pres boş",
+                     "warn" if len(girilen) < len(L) else ""),
+         ui.kpi_card("Pres sayısı", len({p for r in girilen for p in presler.ayir(r['pres'])}), "kayıtlarda geçen"),
+         ui.kpi_card("Ortak kalıp", len(ortak), "birden çok prese ait")]
+cc = st.columns(3)
+for col, h in zip(cc, cards):
+    col.markdown(h, unsafe_allow_html=True)
+
+if not girilen:
+    st.info("Henüz hiçbir kalıba pres girilmemiş. Pres listesini secrets'a ekleyip Teknik Ofis ve Kalıphane formundan "
+            "seçin. Çap → pres eşlemesi tanımlanırsa form, ebatı girilmiş kalıplar için presi önerir.")
+
+KOL = {"adet": "Kalıp", "ortak": "Ortak", "acik": "Açık", "lead": "Ort. tedarik (gün)", "ilk_test_pct": "İlk test OK %",
+       "ilk_test_n": "Sonuçlanan", "test_per_onay": "Onay başına test", "nok": "NOK", "gecikmis": "Termini geçen"}
+t = pd.DataFrame(kpi.pres_ozet(L, presler.ayir, today)).rename(columns={**KOL, "grup": "Pres"})
+t_ortak = pd.DataFrame([{"Kod": r["kod"], "Presler": r["pres"], "Müşteri": r.get("musteri"), "Ebat": r.get("ebat"),
+                         "Durum": r.get("durum"), "Numune": r.get("numune")} for r in ortak])
+cap = presler.cap_eslesme()
+t_cap = pd.DataFrame([{"Çap (mm)": k, "Önerilen pres": ", ".join(v)} for k, v in sorted(cap.items())])
+
+tab = st.tabs(["Pres özeti", f"Ortak kalıplar ({len(ortak)})", "Pres × çap", "Çap → pres eşlemesi"])
+with tab[0]:
+    a, b = st.columns([7, 5])
+    a.dataframe(ui.clean(t), hide_index=True, width="stretch")
+    g = t[~t["Pres"].str.startswith(("(", "TOPLAM"))]
+    if not g.empty:
+        b.bar_chart(g.set_index("Pres")[["Kalıp", "Açık"]], height=280, stack=False)
+with tab[1]:
+    st.dataframe(ui.clean(t_ortak), hide_index=True, width="stretch") if not t_ortak.empty else st.info("Ortak kalıp yok.")
+with tab[2]:
+    pc = [(p, (kpi.parse_ebat(r.get("ebat")) or ("ebat boş",))[0]) for r in girilen for p in presler.ayir(r["pres"])]
+    if pc:
+        st.dataframe(pd.crosstab(pd.Series([x[0] for x in pc], name="Pres"),
+                                 pd.Series([str(x[1]) for x in pc], name="Çap")).reset_index(), hide_index=True, width="stretch")
+    else:
+        st.info("Pres girilmiş kalıp yok.")
+with tab[3]:
+    if t_cap.empty:
+        st.info("Çap → pres eşlemesi tanımlı değil. Secrets'a [pres_cap] bölümü eklenince burada görünür; "
+                "form yalnızca öneri olarak kullanır, kayıtlara kendiliğinden yazmaz.")
+    else:
+        st.dataframe(t_cap, hide_index=True, width="stretch")
+
+
+def xlsx() -> bytes:
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as w:
+        t.to_excel(w, sheet_name="Pres özeti", index=False)
+        t_ortak.to_excel(w, sheet_name="Ortak kalıplar", index=False)
+        pd.DataFrame([{"Kod": r["kod"], "Müşteri": r.get("musteri"), "Ebat": r.get("ebat"), "Durum": r.get("durum")}
+                      for r in L if not presler.ayir(r.get("pres"))]).to_excel(w, sheet_name="Pres boş", index=False)
+        for ws in w.sheets.values():
+            for col in ws.columns:
+                ws.column_dimensions[col[0].column_letter].width = max(10, min(26, len(str(col[0].value)) + 2))
+    return buf.getvalue()
+
+
+st.download_button("Excel'e aktar", xlsx(), file_name=f"Kalip_Pres_Analizi_{today:%Y-%m-%d}.xlsx",
+                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")

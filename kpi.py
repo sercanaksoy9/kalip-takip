@@ -89,3 +89,27 @@ def ebat_ozet(rows: list[dict], anahtar, today: date | None = None) -> list[dict
                     "test_per_onay": None if k["test_per_onay"] is None else round(k["test_per_onay"], 2),
                     "nok": k["nok"], "gecikmis": k["gecikmis"]})
     return out
+
+
+def pres_ozet(rows: list[dict], ayir, today: date | None = None) -> list[dict]:
+    """Ortak kalıp her presin satırında sayılır; toplam satırı her kalıbı bir kez sayar."""
+    gruplar: dict = {}
+    for r in rows:
+        for p in (ayir(r.get("pres")) or ["(pres girilmemiş)"]):
+            gruplar.setdefault(p, []).append(r)
+    out = []
+    for g, L in sorted(gruplar.items(), key=lambda x: (x[0].startswith("("), x[0])):
+        k = calc(L, today)
+        out.append({"grup": g, "adet": k["n"], "ortak": sum(1 for r in L if len(ayir(r.get("pres"))) > 1),
+                    "acik": k["acik"], "lead": None if k["lead"] is None else round(k["lead"], 1),
+                    "ilk_test_pct": k["ilk_test_pct"], "ilk_test_n": k["ilk_test_n"],
+                    "test_per_onay": None if k["test_per_onay"] is None else round(k["test_per_onay"], 2),
+                    "nok": k["nok"], "gecikmis": k["gecikmis"]})
+    k = calc(rows, today)
+    out.append({"grup": "TOPLAM (tekil kalıp)", "adet": k["n"],
+                "ortak": sum(1 for r in rows if len(ayir(r.get("pres"))) > 1), "acik": k["acik"],
+                "lead": None if k["lead"] is None else round(k["lead"], 1), "ilk_test_pct": k["ilk_test_pct"],
+                "ilk_test_n": k["ilk_test_n"],
+                "test_per_onay": None if k["test_per_onay"] is None else round(k["test_per_onay"], 2),
+                "nok": k["nok"], "gecikmis": k["gecikmis"]})
+    return out

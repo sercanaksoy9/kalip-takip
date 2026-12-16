@@ -113,7 +113,7 @@ class SqliteStore:
     """Deneme modu: kalıcıdır ama yalnızca bu makinede. Canlı kullanım için Supabase'i bağlayın."""
     mode = "Yerel deneme (SQLite)"
     problem = ""
-    COLS = ["kod", "no", "onay", "to_tarih", "musteri", "firma", "neden", "ebat", "bolster", "termin", "durum", "gelis",
+    COLS = ["kod", "no", "onay", "to_tarih", "musteri", "firma", "neden", "ebat", "bolster", "pres", "termin", "durum", "gelis",
             "numune_termin", "testler", "numune", "nok_neden", "kh_not", "kaynak", "to_by", "to_at", "kh_by", "kh_at",
             "ts_by", "ts_at", "created_at", "updated_at"]
 
@@ -123,6 +123,10 @@ class SqliteStore:
         with self._con() as c:
             c.execute(f"create table if not exists {TABLE} ({', '.join(self.COLS)}, primary key(kod))")
             c.execute(f"create table if not exists {LOG} (kod, bolum, kisi, degisiklik, at)")
+            have = {r[1] for r in c.execute(f"pragma table_info({TABLE})")}
+            for col in self.COLS:
+                if col not in have:
+                    c.execute(f"alter table {TABLE} add column {col}")
         seed = HERE / "data" / "seed.json"
         if fresh and seed.exists():
             for r in json.loads(seed.read_text(encoding="utf-8")):

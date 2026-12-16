@@ -7,7 +7,7 @@ T = date(2026, 12, 16)
 
 def base(**kw):
     r = {"kod": "A01000", "to_tarih": date(2026, 12, 1), "onay": date(2026, 11, 30), "musteri": "X", "firma": "F",
-         "neden": "YENİ KALIP", "ebat": "260X160X2", "termin": date(2026, 12, 20), "durum": "BİTMEDİ",
+         "neden": "YENİ KALIP", "ebat": "260X160X2", "pres": "Pres 6", "termin": date(2026, 12, 20), "durum": "BİTMEDİ",
          "gelis": None, "numune_termin": None, "testler": [], "numune": None, "nok_neden": None}
     r.update(kw)
     return r
@@ -51,3 +51,9 @@ def test_nok_neden_ve_ozet():
     assert (eksik.KA, "NOK nedeni") in alanlar(r)
     o = eksik.ozet([r, base()], T)
     assert o[eksik.KA]["kalip"] == 1 and o[eksik.TK]["kalip"] == 0
+
+
+def test_pres_bos_uyarisi():
+    assert (eksik.TK, "Pres") in alanlar(base(pres=None))
+    assert (eksik.TK, "Pres") not in alanlar(base(pres=None, durum="HAZIR", gelis=date(2026, 12, 5),
+                                                   numune_termin=T, numune="OK", testler=[{"tarih": T}]))

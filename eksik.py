@@ -52,6 +52,8 @@ def kontrol(r: dict, today: date | None = None) -> list[Eksik]:
         add(TK, "Yapan firma", "Yapan firma boş (müşteri kalıbı değil)")
     if not r.get("ebat"):
         add(TK, "Kalıp ebatı", "Kalıp ebatı boş")
+    if not r.get("pres") and durum != "HAZIR":
+        add(TK, "Pres", "Kalıbın çalışacağı pres seçilmemiş")
     if r.get("firma") and not termin:
         add(TK, "Kalıp termini", "Firma var ama kalıp termini boş")
     if durum in ("TEST", "HAZIR") and not gelis:

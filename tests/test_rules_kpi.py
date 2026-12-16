@@ -105,3 +105,14 @@ def test_parse_ebat_ve_ozet():
             {"kod": "A3", "ebat": None, "durum": "BİTMEDİ", "testler": []}]
     o = kpi.ebat_ozet(rows, lambda r: (kpi.parse_ebat(r.get("ebat")) or (None,))[0])
     assert [(x["grup"], x["adet"]) for x in o] == [(260, 2), (None, 1)]
+
+
+def test_pres_ortak_cift_sayilmaz():
+    ayir = lambda v: [x.strip() for x in str(v or "").split(",") if x.strip()]
+    rows = [{"kod": "A1", "pres": "Pres 6, Pres 8", "durum": "HAZIR", "testler": []},
+            {"kod": "A2", "pres": "Pres 6", "durum": "BİTMEDİ", "testler": []},
+            {"kod": "A3", "pres": None, "durum": "BİTMEDİ", "testler": []}]
+    o = {x["grup"]: x for x in kpi.pres_ozet(rows, ayir)}
+    assert o["Pres 6"]["adet"] == 2 and o["Pres 8"]["adet"] == 1 and o["Pres 6"]["ortak"] == 1
+    assert o["(pres girilmemiş)"]["adet"] == 1
+    assert o["TOPLAM (tekil kalıp)"]["adet"] == 3

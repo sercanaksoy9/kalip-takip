@@ -9,6 +9,7 @@ create table if not exists public.kalip (
   neden text not null check (neden in ('YENİ KALIP','YEDEK KALIP','REVİZE','MÜŞTERİ KALIBI','KAPAK')),
   ebat text,
   bolster text,
+  pres text,
   termin date,
   durum text not null default 'BİTMEDİ' check (durum in ('BİTMEDİ','TEST','HAZIR')),
   gelis date,

@@ -13,6 +13,7 @@ pages = {
     ],
     "Raporlama": [
         st.Page("views/rapor.py", title="KPI panosu", url_path="rapor"),
+        st.Page("views/pres_rapor.py", title="Pres bazında", url_path="pres"),
         st.Page("views/ebat_rapor.py", title="Çap ve paket boyu", url_path="cap-paket"),
         st.Page("views/liste.py", title="Kalıp listesi", url_path="liste"),
     ],

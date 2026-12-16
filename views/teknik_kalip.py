@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 import kpi
+import presler
 import rules
 import storage
 import ui
@@ -24,6 +25,8 @@ ui.eksik_banner("Teknik Ofis ve Kalıphane", rows)
 musteriler = sorted({r["musteri"] for r in rows if r.get("musteri")})
 firmalar = sorted({r["firma"] for r in rows if r.get("firma")})
 YENI = "+ Yeni ekle"
+pres_list = presler.liste(rows)
+cap_pres = presler.cap_eslesme()
 sonraki_no = max([r.get("no") or 0 for r in rows] + [0]) + 1
 
 sol, sag = st.columns([5, 7], gap="large")
@@ -45,7 +48,7 @@ with sag:
     df = pd.DataFrame([{
         "NO": r.get("no"), "Onay": r.get("onay"), "TO tarihi": r.get("to_tarih"), "Müşteri": r.get("musteri"),
         "Kod": r["kod"], "Firma": r.get("firma"), "Neden": r.get("neden"), "Ebat": r.get("ebat"),
-        "Bolster": r.get("bolster"), "Durum": r.get("durum"), "Termin": r.get("termin"), "Geliş": r.get("gelis"),
+        "Bolster": r.get("bolster"), "Pres": r.get("pres"), "Durum": r.get("durum"), "Termin": r.get("termin"), "Geliş": r.get("gelis"),
         "Numune termin": r.get("numune_termin")} for r in L])
     sel_kod = None
     if df.empty:
@@ -89,10 +92,17 @@ with sol:
                              index=([""] + rules.NEDENLER).index(e.get("neden") or ""))
         ebat = c2.text_input("Kalıp ebatı", value=e.get("ebat") or "", placeholder="260X160X2")
         bolster = c1.text_input("Bolster", value=e.get("bolster") or "", placeholder="BOLSTER / YAPILACAK / ORTAK BOLSTER")
+        _cap = (kpi.parse_ebat(e.get("ebat")) or (None,))[0]
         durum = c2.selectbox("Kalıp durumu *", rules.DURUMLAR, index=rules.DURUMLAR.index(e.get("durum") or "BİTMEDİ"))
         termin = c1.date_input("Kalıp termini", value=e.get("termin"), format="DD.MM.YYYY", help="Firma verildiyse zorunlu")
         gelis = c2.date_input("Geliş tarihi", value=e.get("gelis"), format="DD.MM.YYYY")
         numune_termin = c1.date_input("Numune termin tarihi", value=e.get("numune_termin"), format="DD.MM.YYYY")
+        _mevcut = presler.ayir(e.get("pres"))
+        _oneri = _mevcut or cap_pres.get(_cap, [])
+        pres_sel = st.multiselect("Pres", sorted(set(pres_list) | set(_oneri)), default=_oneri,
+                                  accept_new_options=True, placeholder="Seçin ya da yazın",
+                                  help="Ortak kalıpsa birden çok pres seçin (ör. Pres 6 ve Pres 8)."
+                                  + (" Çap eşlemesinden önerildi." if _oneri and not _mevcut else ""))
         kh_not = st.text_area("Not", value=e.get("kh_not") or "", height=70,
                               placeholder="Örn. nitrasyon bekliyor, düzeltmeye gönderildi")
         ok = st.form_submit_button("Güncelle" if edit else "Kaydet", type="primary")
@@ -104,6 +114,7 @@ with sol:
             "musteri": ((mus_new if mus_sel == YENI or not mus_sel else mus_sel) or "").strip().upper(),
             "firma": ((fir_new if fir_sel == YENI or not fir_sel else fir_sel) or "").strip().upper(),
             "neden": neden, "ebat": rules.norm_ebat(ebat), "bolster": bolster.strip(),
+            "pres": presler.birlestir(pres_sel),
             "durum": durum, "termin": termin, "gelis": gelis, "numune_termin": numune_termin,
             "kh_not": kh_not.strip(),
         }
