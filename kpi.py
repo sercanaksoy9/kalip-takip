@@ -66,3 +66,26 @@ def age_buckets(rows: list[dict], today: date | None = None) -> list[tuple[str, 
         out.append((label, sum(1 for r in acik if r.get("to_tarih") and a <= (today - r["to_tarih"]).days <= b)))
     out.append(("Tarihsiz", sum(1 for r in acik if not r.get("to_tarih"))))
     return out
+
+
+def parse_ebat(s):
+    """'260X160X2' -> (çap 260, paket boyu 160, göz 2). Biçim dışıysa None."""
+    import re
+    m = re.match(r"^\s*(\d{3})\s*[xX×*]\s*(\d{2,3})\s*[xX×*]\s*(\d{1,2})\s*$", s or "")
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def ebat_ozet(rows: list[dict], anahtar, today: date | None = None) -> list[dict]:
+    """anahtar(r) -> grup adı. Her grup için kalıp sayısı ve süreç KPI'ları."""
+    gruplar: dict = {}
+    for r in rows:
+        gruplar.setdefault(anahtar(r), []).append(r)
+    out = []
+    for g, L in sorted(gruplar.items(), key=lambda x: (x[0] is None, x[0])):
+        k = calc(L, today)
+        out.append({"grup": g, "adet": k["n"], "hazir": k["hazir"], "acik": k["acik"],
+                    "lead": None if k["lead"] is None else round(k["lead"], 1), "lead_n": k["lead_n"],
+                    "termin_pct": k["termin_pct"], "ilk_test_pct": k["ilk_test_pct"], "ilk_test_n": k["ilk_test_n"],
+                    "test_per_onay": None if k["test_per_onay"] is None else round(k["test_per_onay"], 2),
+                    "nok": k["nok"], "gecikmis": k["gecikmis"]})
+    return out

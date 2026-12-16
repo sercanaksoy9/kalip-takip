@@ -94,3 +94,14 @@ def test_kpi_synthetic():
     k = kpi.calc(rows, TODAY)
     assert k["lead"] == 15 and k["termin_pct"] == 50 and k["gecikmis"] == 1
     assert k["ilk_test_pct"] == 50 and k["test_per_onay"] == 1.5 and k["acik"] == 1
+
+
+def test_parse_ebat_ve_ozet():
+    assert kpi.parse_ebat("260X160X2") == (260, 160, 2)
+    assert kpi.parse_ebat("200 x 50 x 2") == (200, 50, 2)
+    assert kpi.parse_ebat("") is None and kpi.parse_ebat("ABC") is None
+    rows = [{"kod": "A1", "ebat": "260X160X2", "durum": "HAZIR", "testler": []},
+            {"kod": "A2", "ebat": "260X160X1", "durum": "BİTMEDİ", "testler": []},
+            {"kod": "A3", "ebat": None, "durum": "BİTMEDİ", "testler": []}]
+    o = kpi.ebat_ozet(rows, lambda r: (kpi.parse_ebat(r.get("ebat")) or (None,))[0])
+    assert [(x["grup"], x["adet"]) for x in o] == [(260, 2), (None, 1)]
