@@ -9,7 +9,6 @@ import ui
 
 store = storage.get_store()
 ui.header("Ana sayfa", store.mode)
-ui.kisi_sidebar()
 rows = storage.load_all()
 k = kpi.calc(rows)
 eo = eksik.ozet(rows)

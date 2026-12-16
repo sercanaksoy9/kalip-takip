@@ -7,7 +7,6 @@ import ui
 
 store = storage.get_store()
 ui.header("Uyarılar", store.mode)
-ui.kisi_sidebar()
 st.title("Eksik veri uyarıları")
 st.caption("Her uyarı, alanı doldurması gereken bölüme atanır. Satırı seçip 'Düzenle' ile ilgili kayda gidin. "
            f"Eşikler: Test 1 için gelişten {eksik.ESIK['test_bekleme_gun']} gün, numune sonucu için son testten "

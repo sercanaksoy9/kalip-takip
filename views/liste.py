@@ -10,7 +10,6 @@ import ui
 
 store = storage.get_store()
 ui.header("Kalıp listesi", store.mode)
-ui.kisi_sidebar()
 today = date.today()
 st.title("Kalıp listesi")
 rows = storage.load_all()

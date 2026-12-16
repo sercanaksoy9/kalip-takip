@@ -9,7 +9,6 @@ import ui
 
 store = storage.get_store()
 ui.header("KPI panosu", store.mode)
-ui.kisi_sidebar()
 today = date.today()
 rows = storage.load_all()
 

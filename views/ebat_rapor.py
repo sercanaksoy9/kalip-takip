@@ -10,7 +10,6 @@ import ui
 
 store = storage.get_store()
 ui.header("Çap ve paket boyu raporu", store.mode)
-ui.kisi_sidebar()
 today = date.today()
 rows = storage.load_all()
 

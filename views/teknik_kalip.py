@@ -10,8 +10,8 @@ import storage
 import ui
 
 store = storage.get_store()
+kisi = "Teknik Ofis ve Kalıphane"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header("Teknik Ofis ve Kalıphane", store.mode)
-kisi = ui.kisi_sidebar()
 st.title("Teknik Ofis ve Kalıphane")
 st.caption("Kalıp kaydını açın, geliş tarihini ve kalıp durumunu aynı formda işleyin. "
            "Alanlar Excel raporundaki sütun sırasıyla aynıdır. Test ve numune sonucu Kalite bölümündedir.")
@@ -122,8 +122,6 @@ with sol:
         errs.update(rules.validate_kh(v, {"to_tarih": to_tarih}))
         if numune_termin and gelis and numune_termin < gelis:
             errs["numune_termin"] = "Numune termini geliş tarihinden önce olamaz"
-        if not kisi:
-            errs["kisi"] = "Soldaki menüden adınızı girin"
         if not edit and not errs.get("kod") and store.exists(v["kod"]):
             errs["kod"] = "Bu kod zaten kayıtlı"
         if errs:

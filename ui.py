@@ -60,14 +60,6 @@ def header(title: str, store_mode: str) -> None:
             st.rerun()
 
 
-def kisi_sidebar() -> str:
-    with st.sidebar:
-        st.markdown("**Giriş yapan**")
-        k = st.text_input("Ad soyad", key="kisi", placeholder="Örn. Ahmet Yılmaz",
-                          help="Her kayıtta kimin girdiği saklanır.")
-    return (k or "").strip()
-
-
 def gate(bolum_key: str, bolum_adi: str) -> bool:
     """secrets [pins] altında bu bölüme şifre tanımlıysa ister. Tanımlı değilse herkes girer."""
     try:

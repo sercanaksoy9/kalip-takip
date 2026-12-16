@@ -8,8 +8,8 @@ import storage
 import ui
 
 store = storage.get_store()
+kisi = "Kalite"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header("Kalite", store.mode)
-kisi = ui.kisi_sidebar()
 st.title("Kalite: test ve numune")
 st.caption("Test 1-6 üretim tarihlerini sırayla girin, ardından numune durumunu OK veya NOK işaretleyin. "
            "Numune OK olunca kalıp durumu HAZIR olur.")
@@ -89,8 +89,6 @@ with sag:
             tests.append({"tarih": d, "sonuc": prev.get("sonuc") or "", "not": prev.get("not") or ""})
         v = {"testler": tests, "numune": numune, "nok_neden": nok_neden.strip()}
         errs.update(rules.validate_ts(v, r))
-        if not kisi:
-            errs["kisi"] = "Soldaki menüden adınızı girin"
         if errs:
             ui.errors_box(errs)
         else:
@@ -134,9 +132,7 @@ with sag:
         test_no = u2.selectbox("Test no", list(range(1, 7)), index=n_test - 1)
         yukle = st.form_submit_button("Raporu yükle", icon=":material/upload:")
     if yukle:
-        if not kisi:
-            st.error("Soldaki menüden adınızı girin.")
-        elif not dosya:
+        if not dosya:
             st.error("PDF dosyası seçin.")
         else:
             data = dosya.getvalue()
