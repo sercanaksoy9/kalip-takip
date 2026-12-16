@@ -296,6 +296,7 @@ CARD_CSS = """
 .kc .sub{font-size:12.5px;color:var(--mut);margin:3px 0 7px}
 .kc .pg{display:flex;gap:4px}.kc .pg i{flex:1;height:6px;border-radius:3px;background:#e3e8ee}
 .kc .pg i.on{background:var(--c,#0064d9)}
+.kc.done{background:#f1faf3}
 .kc .pl{display:flex;justify-content:space-between;font-size:10.5px;color:#7a8ea3;margin-top:3px}
 .kc .dots{display:flex;gap:6px;align-items:center;margin-top:2px}
 .kc .dots i,.tl i{width:12px;height:12px;border-radius:50%;background:#e3e8ee;display:inline-block;font-style:normal}
@@ -320,7 +321,7 @@ def asama(r: dict) -> int:
         return 4
     if r.get("gelis") or r.get("durum") == "TEST":
         return 3
-    if r.get("firma"):
+    if r.get("firma") or r.get("gonderim"):
         return 2
     return 1
 
@@ -344,9 +345,11 @@ def _test_dots(r: dict) -> str:
 
 def kalip_kart(r: dict, today: date, secili: bool = False, mod: str = "tk", eksik_n: int = 0) -> str:
     renk = DURUM_RENK.get(r.get("durum"), "#8396a8")
-    if r.get("numune") == "NOK":
-        renk = "#aa0808"
     a = asama(r)
+    if a == 5:
+        renk = "#256f3a"
+    elif r.get("numune") == "NOK":
+        renk = "#aa0808"
     alt = " · ".join(esc(x) for x in [r.get("firma") or "firma yok", r.get("ebat") or "ebat yok", r.get("pres")] if x)
     eks = f'<span class="ch eks">✎ {eksik_n} eksik</span>' if eksik_n else ""
     if mod == "ka":
@@ -359,7 +362,7 @@ def kalip_kart(r: dict, today: date, secili: bool = False, mod: str = "tk", eksi
     num = r.get("numune")
     badge = f'<span class="bd">{esc(r.get("durum") or "–")}</span>' + (
         f'<span class="bd" style="background:{"#256f3a" if num == "OK" else "#aa0808"}">{num}</span>' if num else "")
-    return (f'<div class="kc{" sel" if secili else ""}" style="--c:{renk}"><div class="t"><b>{esc(r["kod"])}</b>'
+    return (f'<div class="kc{" sel" if secili else ""}{" done" if a == 5 else ""}" style="--c:{renk}"><div class="t"><b>{esc(r["kod"])}</b>'
             f'<span class="m">{esc(r.get("musteri") or "")}</span>{badge}{_termin_chip(r, today)}{eks}</div>'
             f'<div class="sub">{alt}</div>{alt_html}</div>')
 

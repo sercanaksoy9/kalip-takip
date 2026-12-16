@@ -9,7 +9,7 @@ from pathlib import Path
 
 import streamlit as st
 
-DATE_FIELDS = ["onay", "to_tarih", "termin", "gelis", "numune_termin"]
+DATE_FIELDS = ["onay", "to_tarih", "gonderim", "termin", "gelis", "numune_termin"]
 TABLE, LOG = "kalip", "kalip_log"
 HERE = Path(__file__).parent
 
@@ -154,7 +154,7 @@ class SqliteStore:
     """Deneme modu: kalıcıdır ama yalnızca bu makinede. Canlı kullanım için Supabase'i bağlayın."""
     mode = "Yerel deneme (SQLite)"
     problem = ""
-    COLS = ["kod", "no", "onay", "to_tarih", "musteri", "firma", "neden", "ebat", "bolster", "pres", "termin", "durum", "gelis",
+    COLS = ["kod", "no", "onay", "to_tarih", "musteri", "firma", "neden", "ebat", "bolster", "pres", "gonderim", "termin", "durum", "gelis",
             "numune_termin", "testler", "numune", "nok_neden", "kh_not", "kaynak", "to_by", "to_at", "kh_by", "kh_at",
             "ts_by", "ts_at", "created_at", "updated_at"]
 

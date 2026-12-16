@@ -10,6 +10,7 @@ create table if not exists public.kalip (
   ebat text,
   bolster text,
   pres text,
+  gonderim date,
   termin date,
   durum text not null default 'BİTMEDİ' check (durum in ('BİTMEDİ','TEST','HAZIR')),
   gelis date,
