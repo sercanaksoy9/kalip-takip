@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Kalıp takip
+.streamlit/secrets.toml
+data/local.db
+data/seed.json
