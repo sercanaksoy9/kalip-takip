@@ -57,7 +57,10 @@ class SupabaseStore:
 
     def __init__(self, url: str, key: str):
         from supabase import create_client
-        self.c = create_client(url, key)
+        from supabase.lib.client_options import SyncClientOptions
+        opts = SyncClientOptions(postgrest_client_timeout=15, postgrest_client_retry=False,
+                                 auto_refresh_token=False, persist_session=False)
+        self.c = create_client(url, key, options=opts)
 
     def all(self) -> list[dict]:
         rows, start = [], 0
@@ -228,7 +231,15 @@ def _load(mode_fp: str) -> list[dict]:
 
 def load_all() -> list[dict]:
     s = get_store()
-    return _load(f"{s.mode}|{id(s)}")
+    try:
+        with st.spinner("Veriler yükleniyor…"):
+            return _load(f"{s.mode}|{id(s)}")
+    except Exception as e:
+        st.error(f"**Veriler okunamadı.** {str(e)[:300]}")
+        if st.button("Yeniden dene", key="kt_load_retry"):
+            refresh()
+            st.rerun()
+        st.stop()
 
 
 def refresh() -> None:

@@ -9,7 +9,7 @@ CSS = """
 <style>
 :root{--brand:#0064d9;--ink:#1d2d3e;--mut:#556b82;--line:#d9dde3;--pos:#256f3a;--warn:#c35500;--neg:#aa0808}
 html,body,[class*="css"]{font-family:"Noto Sans","Segoe UI",system-ui,sans-serif}
-.block-container{padding-top:3.2rem;max-width:1320px}
+.block-container{padding-top:5rem;max-width:1320px}
 h1,h2,h3{color:var(--ink);letter-spacing:0}
 .kt-shell{display:flex;align-items:center;gap:12px;padding:10px 16px;margin:0 0 18px;background:#fff;
   border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 4px rgb(0 0 0/.05);flex-wrap:wrap}
