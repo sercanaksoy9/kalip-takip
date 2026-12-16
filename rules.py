@@ -76,8 +76,6 @@ def validate_ts(v: dict, r: dict, today: date | None = None) -> dict:
     prev = r.get("gelis")
     if tests and not r.get("gelis"):
         e["testler"] = "Kalıphane geliş tarihini girmeden test girilemez"
-    if len(tests) > 6:
-        e["testler"] = "En fazla 6 test"
     for i, t in enumerate(tests):
         d = t.get("tarih")
         if not d:

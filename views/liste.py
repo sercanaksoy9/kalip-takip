@@ -36,7 +36,7 @@ def excel_rows(L):
              "TEDARİK SÜRESİ (GÜN)": kpi.lead_days(r),
              "TERMİN SAPMASI (GÜN)": (r["gelis"] - r["termin"]).days if r.get("gelis") and r.get("termin") else None,
              "NUMUNE TERMİN TARİHİ": r.get("numune_termin")}
-        for j in range(6):
+        for j in range(max(6, max((len(x["testler"] or []) for x in L), default=0))):
             o[f"TEST {j+1}"] = T[j]["tarih"] if j < len(T) else None
             o[f"TEST {j+1} SONUÇ"] = T[j]["sonuc"] if j < len(T) else None
         o.update({"TEST SAYISI": len(T), "NUMUNE DURUMU": r.get("numune"), "PİXERA RAPORU": r.get("rapor_n") or 0, "NOK NEDENİ": r.get("nok_neden"),
@@ -61,6 +61,10 @@ def build_xlsx(L) -> bytes:
     with pd.ExcelWriter(buf, engine="openpyxl", date_format="DD.MM.YYYY") as w:
         df.to_excel(w, sheet_name="Tüm Kalıplar", index=False)
         ks.to_excel(w, sheet_name="KPI Özeti", index=False)
+        pd.DataFrame([{"KALIP KODU": r["kod"], "MÜŞTERİ": r.get("musteri"), "TEST NO": j + 1, "TARİH": x.get("tarih"),
+                       "PRES": x.get("pres") or None, "SONUÇ": x.get("sonuc") or None, "NOT": x.get("not") or None}
+                      for r in L for j, x in enumerate(r["testler"] or [])]
+                     or [{"KALIP KODU": None}]).to_excel(w, sheet_name="Testler", index=False)
         ws = w.sheets["Tüm Kalıplar"]
         ws.auto_filter.ref = ws.dimensions
         ws.freeze_panes = "F2"

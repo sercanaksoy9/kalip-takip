@@ -92,7 +92,7 @@ def _test(r: dict, store, kisi: str) -> None:
     if sonuc == "OK":
         st.caption("Kalıp onaylanır (numune OK, HAZIR), kart yeşile döner ve Tamamlananlara geçer.")
     elif sonuc == "NOK":
-        st.caption(f"Kalıp testte kalır, sıradaki adım Test {n + 1}." if n < 6 else "Bu 6. test; daha fazla test girilemez.")
+        st.caption(f"Kalıp testte kalır, sıradaki adım Test {n + 1}.")
     if st.button("Kaydet", type="primary", width="stretch", disabled=not sonuc):
         if not t:
             st.error("Test tarihi girin")
@@ -114,7 +114,7 @@ def _test(r: dict, store, kisi: str) -> None:
             else:
                 _kaydet(store, r, {"testler": T, "numune": "NOK", "nok_neden": neden.strip(), "durum": "TEST",
                                    "ts_by": kisi, "ts_at": _now()},
-                        f"Test {n} NOK ({pres} pres)" + (f", sıradaki Test {n + 1}" if n < 6 else ""), kisi)
+                        f"Test {n} NOK ({pres} pres), sıradaki Test {n + 1}", kisi)
 
 
 @st.dialog("Numune sonucu")
@@ -125,7 +125,7 @@ def _onay(r: dict, store, kisi: str) -> None:
     neden = st.text_area("NOK nedeni *", height=70, placeholder="Örn. et kalınlığı tolerans dışı") if sonuc == "NOK" else ""
     if sonuc == "OK":
         st.caption("Kalıp HAZIR olacak, kart yeşile dönüp Tamamlananlara gidecek. Pixera raporunu yüklemeyi unutmayın.")
-    elif sonuc == "NOK" and len(T) < 6:
+    elif sonuc == "NOK":
         st.caption(f"Kalıp testte kalır, sonra Test {len(T) + 1} girilir.")
     if st.button("Kaydet", type="primary", width="stretch", disabled=not sonuc):
         if sonuc == "NOK" and not neden.strip():
@@ -197,7 +197,7 @@ def panel(r: dict, store, kisi: str, firmalar: list[str] | None = None, bolum: s
                 ipucu += f" Bu adımı {SAHIP_AD[sahip]} dolduracak."
             st.caption(ipucu)
         b1, b2 = st.columns(2)
-        if bolum == "ka" and a == 4 and len(T) < 6 and b1.button(f"Test {len(T) + 1} ekle", key=f"ilr_ek_{r['kod']}",
+        if bolum == "ka" and a == 4 and b1.button(f"Test {len(T) + 1} ekle", key=f"ilr_ek_{r['kod']}",
                                                                 icon=":material/add:", type="primary" if r.get("numune") == "NOK" else "secondary"):
             _test(r, store, kisi)
         if a >= 2 and SAHIP[a] == bolum and b2.button("Son adımı geri al", key=f"ilr_geri_{bolum}_{r['kod']}",
@@ -212,7 +212,7 @@ def _aktif(r: dict, i: int, a: int, bolum: str) -> bool:
     if SAHIP.get(i) != bolum:
         return False
     if i == 4:
-        return a == 3 or (a == 4 and nok and n < 6)
+        return a == 3 or (a == 4 and nok)  # test sayısı sınırsız
     if i == 5:  # Onay test sonucuyla otomatik dolar; yalnızca sonucu girilmemiş eski testler için açık
         return a == 4 and not nok and not (r.get("testler") or [{}])[-1].get("sonuc")
     return i == a + 1

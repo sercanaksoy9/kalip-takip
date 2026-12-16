@@ -316,7 +316,7 @@ CARD_CSS = """
 .kc .stp .lg{display:inline-block;opacity:.45;filter:grayscale(1)}.kc .stp .lg.on{opacity:1;filter:none}
 .kc .stp .lg{margin-top:1px}
 .kc .stp em.td{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7aa7d9;margin:0 1.5px}
-.kc .stp em.td.ok{background:#256f3a}.kc .stp em.td.nok{background:#aa0808}.kc .stp .lg .kt-wm{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:#1f3b63;padding:0}
+.kc .stp em.tm{font-style:normal;font-size:10px;color:#56687a;margin-right:2px}.kc .stp em.td.ok{background:#256f3a}.kc .stp em.td.nok{background:#aa0808}.kc .stp .lg .kt-wm{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:#1f3b63;padding:0}
 .kc .stp .lg img{display:inline-block!important;height:14px}
 .kc .pl{display:flex;justify-content:space-between;font-size:10.5px;color:#7a8ea3;margin-top:3px}
 .kc .dots{display:flex;gap:6px;align-items:center;margin-top:2px}
@@ -404,8 +404,9 @@ def asama_seridi(r: dict, a: int, etiket: bool = True) -> str:
     alt = [fmt(r.get("to_tarih")) if r.get("to_tarih") else "",
            esc(r.get("firma") or ""),
            "",
-           "".join(f'<em class="td {({"OK": "ok", "NOK": "nok"}).get(_tsonuc(r, j), "")}" title="Test {j + 1}: '
-                   f'{_tsonuc(r, j) or "sonuçsuz"}"></em>' for j in range(len(T))) if T else "",
+           ((f'<em class="tm">+{len(T) - 6}</em>' if len(T) > 6 else "")
+            + "".join(f'<em class="td {({"OK": "ok", "NOK": "nok"}).get(_tsonuc(r, j), "")}" title="Test {j + 1}: '
+                      f'{_tsonuc(r, j) or "sonuçsuz"}"></em>' for j in range(max(0, len(T) - 6), len(T)))) if T else "",
            "OK" if a == 5 else ""]
     h = []
     for i, ad in enumerate(ASAMALAR):
@@ -439,7 +440,7 @@ def _test_dots(r: dict) -> str:
     n = len(r.get("testler") or [])
     son = {"OK": "ok", "NOK": "nok"}.get(r.get("numune") or "", "d")
     return "".join(f'<i class="{son if i == n - 1 else "d"}" title="Test {i+1}"></i>' if i < n else '<i title="Test %d"></i>' % (i + 1)
-                   for i in range(6))
+                   for i in range(max(n, 1)))
 
 
 def kalip_kart(r: dict, today: date, secili: bool = False, mod: str = "tk", eksik_n: int = 0,
@@ -494,12 +495,15 @@ def test_zaman_cizelgesi(r: dict) -> None:
     T = r.get("testler") or []
     son = {"OK": "ok", "NOK": "nok"}.get(r.get("numune") or "", "d")
     h = []
-    for i in range(6):
-        if i < len(T):
-            cls = son if i == len(T) - 1 else "d"
-            h.append(f'<div><i class="{cls}"></i><b>Test {i+1}</b>{fmt(T[i].get("tarih"))}</div>')
-        else:
-            h.append(f'<div><i></i><b>Test {i+1}</b>–</div>')
+    bas = max(0, len(T) - 8)  # çok testte son 8 test gösterilir
+    if bas:
+        h.append(f'<div><i class="d"></i><b>+{bas}</b>önceki</div>')
+    for i in range(bas, len(T)):
+        cls = {"OK": "ok", "NOK": "nok"}.get(_tsonuc(r, i), "d")
+        p = f' · {esc(T[i]["pres"])}' if T[i].get("pres") else ""
+        h.append(f'<div><i class="{cls}"></i><b>Test {i+1}</b>{fmt(T[i].get("tarih"))}{p}</div>')
+    if r.get("numune") != "OK":
+        h.append(f'<div><i></i><b>Test {len(T) + 1}</b>–</div>')
     st.markdown('<div class="tl">' + "".join(h) + "</div>", unsafe_allow_html=True)
 
 

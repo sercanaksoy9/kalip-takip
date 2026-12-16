@@ -28,15 +28,15 @@ if st.button("Verileri yenile", icon=":material/refresh:", type="tertiary",
     st.rerun()
 
 
-@st.dialog("Detaylı düzenle: Test 1-6 ve numune", width="large")
+@st.dialog("Detaylı düzenle: testler ve numune", width="large")
 def detay(r: dict):
     eski = r["testler"] or []
     with st.form(f"ts_{r['kod']}"):
         st.markdown("**Test üretim tarihi**")
-        st.caption("Test 1 zorunlu. Test 2-6 yalnızca numune OK çıkmadıysa girilir.")
+        st.caption("Test 1 zorunlu. Sonraki testler yalnızca numune OK çıkmadıysa girilir; test sayısı sınırsız, en sonda bir boş alan var.")
         cols = st.columns(3)
         tarihler = []
-        for i in range(6):
+        for i in range(max(len(eski) + 1, 3)):
             d0 = eski[i]["tarih"] if i < len(eski) else None
             tarihler.append(cols[i % 3].date_input("Test 1 *" if i == 0 else f"Test {i + 1}", value=d0, format="DD.MM.YYYY", key=f"t{i}_{r['kod']}"))
         st.markdown("**Numune durumu**")
@@ -106,7 +106,7 @@ def pixera(r: dict):
         u1, u2 = st.columns([3, 1])
         dosya = u1.file_uploader(f"PDF yükle (en fazla {storage.RAPOR_MAX_MB} MB)", type=["pdf"], key=f"up_{r['kod']}")
         n_test = max(1, len(r["testler"] or []))
-        test_no = u2.selectbox("Test no", list(range(1, 7)), index=n_test - 1)
+        test_no = u2.selectbox("Test no", list(range(1, max(n_test, 6) + 1)), index=n_test - 1)
         yukle = st.form_submit_button("Raporu yükle", icon=":material/upload:")
     if yukle:
         if not dosya:
@@ -130,7 +130,7 @@ def pixera(r: dict):
 
 def ka_ekstra(r: dict):
     return [(f"Pixera raporu ({r.get('rapor_n') or 0})", ":material/picture_as_pdf:", pixera),
-            ("Detaylı düzenle (Test 1-6, OK/NOK)", ":material/tune:", detay),
+            ("Detaylı düzenle (testler, OK/NOK)", ":material/tune:", detay),
             ("Eksik alanlar", ":material/edit_note:", lambda x: ilerlet.eksikler(x, "Kalite"))]
 
 

@@ -116,3 +116,12 @@ def test_pres_ortak_cift_sayilmaz():
     assert o["Pres 6"]["adet"] == 2 and o["Pres 8"]["adet"] == 1 and o["Pres 6"]["ortak"] == 1
     assert o["(pres girilmemiş)"]["adet"] == 1
     assert o["TOPLAM (tekil kalıp)"]["adet"] == 3
+
+
+def test_test_sayisi_sinirsiz():
+    from datetime import date, timedelta
+    import rules
+    g = date(2026, 11, 1)
+    tests = [{"tarih": g + timedelta(days=i + 1), "sonuc": "NOK", "not": ""} for i in range(9)]
+    e = rules.validate_ts({"testler": tests, "numune": "NOK", "nok_neden": "x"}, {"gelis": g}, today=date(2026, 12, 16))
+    assert "testler" not in e
