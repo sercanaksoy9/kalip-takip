@@ -243,3 +243,119 @@ def hero(rows: list[dict]) -> None:
                 f'<p>Teknik ofis ve kalıphane kaydı açıp gelişi işler, kalite test ve numuneyi kapatır. '
                 f'Rapor her girişte güncellenir.</p></div>{PRESS_SVG}</div>'
                 f'<div class="kt-steps"><span class="flow"></span>{steps}</div></div>', unsafe_allow_html=True)
+
+
+# ---------- Görsel kart bileşenleri ----------
+CARD_CSS = """
+<style>
+.kc{position:relative;background:#fff;border:1px solid var(--line);border-left:5px solid var(--c,#8396a8);border-radius:12px;
+ padding:10px 14px 10px 14px;box-shadow:0 1px 3px rgb(0 0 0/.05);margin:0}
+.kc.sel{box-shadow:0 0 0 2px #0064d9;border-color:#0064d9}
+.kc .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kc .t b{font-size:15px;color:var(--ink)}.kc .t .m{color:var(--mut);font-size:13px}
+.kc .bd{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:#fff;background:var(--c,#8396a8)}
+.kc .ch{font-size:11.5px;padding:2px 8px;border-radius:10px;background:#eef2f6;color:#33475b}
+.kc .ch.late{background:#ffeaea;color:#aa0808}.kc .ch.soon{background:#fff3e0;color:#c35500}.kc .ch.ok{background:#e8f5ec;color:#256f3a}
+.kc .ch.eks{background:#fff3e0;color:#c35500}
+.kc .sub{font-size:12.5px;color:var(--mut);margin:3px 0 7px}
+.kc .pg{display:flex;gap:4px}.kc .pg i{flex:1;height:6px;border-radius:3px;background:#e3e8ee}
+.kc .pg i.on{background:var(--c,#0064d9)}
+.kc .pl{display:flex;justify-content:space-between;font-size:10.5px;color:#7a8ea3;margin-top:3px}
+.kc .dots{display:flex;gap:6px;align-items:center;margin-top:2px}
+.kc .dots i,.tl i{width:12px;height:12px;border-radius:50%;background:#e3e8ee;display:inline-block;font-style:normal}
+.kc .dots i.d,.tl i.d{background:#7aa7d9}.kc .dots i.ok,.tl i.ok{background:#256f3a}.kc .dots i.nok,.tl i.nok{background:#aa0808}
+.tl{display:flex;align-items:flex-start;margin:4px 0 14px}
+.tl div{flex:1;text-align:center;position:relative;font-size:11.5px;color:var(--mut)}
+.tl div:before{content:"";position:absolute;top:8px;left:-50%;width:100%;height:2px;background:#d9dde3;z-index:0}
+.tl div:first-child:before{display:none}
+.tl i{width:18px;height:18px;position:relative;z-index:1;border:3px solid #fff;box-shadow:0 0 0 1px #d9dde3}
+.tl b{display:block;color:var(--ink);font-size:12px;margin-top:3px}
+.sec{font-size:12px;font-weight:700;letter-spacing:.04em;color:#0064d9;text-transform:uppercase;margin:2px 0 2px}
+</style>
+"""
+DURUM_RENK = {"BİTMEDİ": "#e76500", "TEST": "#0064d9", "HAZIR": "#256f3a"}
+ASAMALAR = ["Kayıt", "Firmada", "Geldi", "Test", "Onay"]
+
+
+def asama(r: dict) -> int:
+    if r.get("numune") == "OK" or r.get("durum") == "HAZIR":
+        return 5
+    if r.get("testler"):
+        return 4
+    if r.get("gelis") or r.get("durum") == "TEST":
+        return 3
+    if r.get("firma"):
+        return 2
+    return 1
+
+
+def _termin_chip(r: dict, today: date) -> str:
+    t = r.get("termin")
+    if not t or r.get("gelis") or r.get("durum") == "HAZIR":
+        return ""
+    d = (t - today).days
+    if d < 0:
+        return f'<span class="ch late">⏱ {-d} gün gecikti</span>'
+    return f'<span class="ch {"soon" if d <= 3 else "ok"}">⏱ {d} gün kaldı</span>'
+
+
+def _test_dots(r: dict) -> str:
+    n = len(r.get("testler") or [])
+    son = {"OK": "ok", "NOK": "nok"}.get(r.get("numune") or "", "d")
+    return "".join(f'<i class="{son if i == n - 1 else "d"}" title="Test {i+1}"></i>' if i < n else '<i title="Test %d"></i>' % (i + 1)
+                   for i in range(6))
+
+
+def kalip_kart(r: dict, today: date, secili: bool = False, mod: str = "tk", eksik_n: int = 0) -> str:
+    renk = DURUM_RENK.get(r.get("durum"), "#8396a8")
+    if r.get("numune") == "NOK":
+        renk = "#aa0808"
+    a = asama(r)
+    alt = " · ".join(esc(x) for x in [r.get("firma") or "firma yok", r.get("ebat") or "ebat yok", r.get("pres")] if x)
+    eks = f'<span class="ch eks">✎ {eksik_n} eksik</span>' if eksik_n else ""
+    if mod == "ka":
+        alt = " · ".join(esc(x) for x in [r.get("firma"), f"geliş {fmt(r.get('gelis'))}" if r.get("gelis") else "gelmedi"] if x)
+        alt_html = (f'<div class="dots">{_test_dots(r)}<span class="ch">{len(r.get("testler") or [])} test</span>'
+                    + (f'<span class="ch ok">📄 Pixera {r["rapor_n"]}</span>' if r.get("rapor_n") else "") + "</div>")
+    else:
+        alt_html = ('<div class="pg">' + "".join(f'<i class="{"on" if i < a else ""}"></i>' for i in range(5)) + "</div>"
+                    + '<div class="pl">' + "".join(f"<span>{s}</span>" for s in ASAMALAR) + "</div>")
+    num = r.get("numune")
+    badge = f'<span class="bd">{esc(r.get("durum") or "–")}</span>' + (
+        f'<span class="bd" style="background:{"#256f3a" if num == "OK" else "#aa0808"}">{num}</span>' if num else "")
+    return (f'<div class="kc{" sel" if secili else ""}" style="--c:{renk}"><div class="t"><b>{esc(r["kod"])}</b>'
+            f'<span class="m">{esc(r.get("musteri") or "")}</span>{badge}{_termin_chip(r, today)}{eks}</div>'
+            f'<div class="sub">{alt}</div>{alt_html}</div>')
+
+
+def kart_listesi(L: list[dict], key: str, today: date, mod: str = "tk", eksik_say=None, sayfa: int = 30) -> str | None:
+    """Kalıpları kart olarak listeler; seçilen kodu döndürür (session_state[key])."""
+    st.markdown(CARD_CSS, unsafe_allow_html=True)
+    sel = st.session_state.get(key)
+    goster = st.session_state.get(f"{key}_n", sayfa)
+    with st.container(height=640, border=False):
+        for r in L[:goster]:
+            a, b = st.columns([11, 2], vertical_alignment="center")
+            a.markdown(kalip_kart(r, today, r["kod"] == sel, mod, eksik_say(r) if eksik_say else 0), unsafe_allow_html=True)
+            if b.button("Seç" if r["kod"] != sel else "Seçili", key=f"{key}_{r['kod']}",
+                        type="primary" if r["kod"] == sel else "secondary", width="stretch"):
+                st.session_state[key] = r["kod"]
+                st.rerun()
+        if len(L) > goster and st.button(f"Daha fazla göster ({len(L) - goster})", key=f"{key}_more"):
+            st.session_state[f"{key}_n"] = goster + sayfa
+            st.rerun()
+    return sel
+
+
+def test_zaman_cizelgesi(r: dict) -> None:
+    st.markdown(CARD_CSS, unsafe_allow_html=True)
+    T = r.get("testler") or []
+    son = {"OK": "ok", "NOK": "nok"}.get(r.get("numune") or "", "d")
+    h = []
+    for i in range(6):
+        if i < len(T):
+            cls = son if i == len(T) - 1 else "d"
+            h.append(f'<div><i class="{cls}"></i><b>Test {i+1}</b>{fmt(T[i].get("tarih"))}</div>')
+        else:
+            h.append(f'<div><i></i><b>Test {i+1}</b>–</div>')
+    st.markdown('<div class="tl">' + "".join(h) + "</div>", unsafe_allow_html=True)

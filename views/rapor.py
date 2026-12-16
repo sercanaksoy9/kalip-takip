@@ -40,23 +40,99 @@ for col, html in zip(cols, cards):
     col.markdown(html, unsafe_allow_html=True)
 
 st.write("")
+import altair as alt
+
+BL, OR, GR, RD, GY = "#0064d9", "#e76500", "#256f3a", "#aa0808", "#c9d3de"
+
+
+def donut(df, renkler, merkez, alt_yazi, h=220):
+    base = alt.Chart(df).encode(theta=alt.Theta("Adet:Q", stack=True),
+                                color=alt.Color("Grup:N", scale=alt.Scale(domain=list(df["Grup"]), range=renkler),
+                                                legend=alt.Legend(orient="bottom", title=None)),
+                                tooltip=["Grup", "Adet"])
+    arc = base.mark_arc(innerRadius=58, outerRadius=88, cornerRadius=3)
+    t1 = alt.Chart(pd.DataFrame({"t": [merkez]})).mark_text(fontSize=26, fontWeight=300, color="#1d2d3e", dy=-6).encode(text="t:N")
+    t2 = alt.Chart(pd.DataFrame({"t": [alt_yazi]})).mark_text(fontSize=11, color="#556b82", dy=16).encode(text="t:N")
+    return (arc + t1 + t2).properties(height=h)
+
+
+a, b, c3 = st.columns(3, gap="large")
+with a:
+    st.markdown("**Kalıp durumu**")
+    d = pd.DataFrame({"Grup": ["HAZIR", "TEST", "BİTMEDİ"], "Adet": [k["hazir"], k["test"], k["bitmedi"]]})
+    st.altair_chart(donut(d, [GR, BL, OR], str(k["n"]), "kalıp"), width="stretch")
+with b:
+    st.markdown("**Termine uyum**")
+    ter = [r for r in L if r.get("termin") and r.get("gelis")]
+    zam = sum(1 for r in ter if r["gelis"] <= r["termin"])
+    d = pd.DataFrame({"Grup": ["Zamanında", "Geç geldi"], "Adet": [zam, len(ter) - zam]})
+    st.altair_chart(donut(d, [GR, RD], "–" if not ter else f"%{round(100 * zam / len(ter))}", f"{len(ter)} terminli geliş"),
+                    width="stretch")
+with c3:
+    st.markdown("**İlk test sonucu**")
+    res = [r for r in L if r.get("numune") in ("OK", "NOK") and r.get("testler")]
+    fp = sum(1 for r in res if r["numune"] == "OK" and len(r["testler"]) == 1)
+    tekrar = sum(1 for r in res if r["numune"] == "OK" and len(r["testler"]) > 1)
+    d = pd.DataFrame({"Grup": ["İlk testte OK", "Tekrar testle OK", "NOK"], "Adet": [fp, tekrar, len(res) - fp - tekrar]})
+    st.altair_chart(donut(d, [GR, OR, RD], "–" if not res else f"%{round(100 * fp / len(res))}", "ilk test OK"), width="stretch")
+
 a, b = st.columns(2, gap="large")
 with a:
-    st.subheader("Tedarikçi performansı")
+    st.markdown("**Tedarik süresi dağılımı** (TO tarihi → geliş, gün)")
+    ld = pd.DataFrame({"Gün": [kpi.lead_days(r) for r in L if kpi.lead_days(r) is not None]})
+    if not ld.empty:
+        hist = alt.Chart(ld).mark_bar(color=BL, cornerRadiusTopLeft=3, cornerRadiusTopRight=3).encode(
+            x=alt.X("Gün:Q", bin=alt.Bin(step=5), title="gün"), y=alt.Y("count():Q", title="kalıp"),
+            tooltip=[alt.Tooltip("count():Q", title="kalıp")])
+        rule = alt.Chart(pd.DataFrame({"x": [ld["Gün"].mean()]})).mark_rule(color=OR, strokeDash=[4, 3], size=2).encode(x="x:Q")
+        st.altair_chart((hist + rule).properties(height=240), width="stretch")
+        st.caption(f"Turuncu çizgi ortalama: {f1(ld['Gün'].mean())} gün · {len(ld)} kalıp")
+with b:
+    st.markdown("**Firma bazında ortalama tedarik süresi**")
+    fr = []
     groups = {}
     for r in L:
         groups.setdefault(r.get("firma") or "(Belirtilmemiş)", []).append(r)
-    fr = []
-    for f, S in sorted(groups.items(), key=lambda x: -len(x[1])):
+    for fn, S in sorted(groups.items(), key=lambda x: -len(x[1])):
         g = kpi.calc(S, today)
-        fr.append({"Firma": f, "Kalıp": g["n"], "Açık": g["acik"],
+        fr.append({"Firma": fn, "Kalıp": g["n"], "Açık": g["acik"],
                    "Süre (gün)": None if g["lead"] is None else round(g["lead"], 1),
                    "Termin %": g["termin_pct"], "İlk test OK %": g["ilk_test_pct"], "Sonuçlanan": g["ilk_test_n"]})
-    st.dataframe(ui.clean(pd.DataFrame(fr)), hide_index=True, width="stretch")
-    st.caption("Tedarik süresi: teknik ofis işlem tarihinden geliş tarihine gün. "
-               "İlk test OK: tek denemede numune onayı alan kalıpların oranı.")
+    fdf = pd.DataFrame(fr)
+    fx = fdf.dropna(subset=["Süre (gün)"]) if not fdf.empty else fdf
+    if not fx.empty:
+        bar = alt.Chart(fx).mark_bar(cornerRadiusTopRight=3, cornerRadiusBottomRight=3).encode(
+            y=alt.Y("Firma:N", sort="-x", title=None), x=alt.X("Süre (gün):Q", title="gün"),
+            color=alt.condition(alt.datum["Süre (gün)"] > 21, alt.value(OR), alt.value(BL)),
+            tooltip=["Firma", "Kalıp", "Süre (gün)", "Termin %", "İlk test OK %"])
+        txt = bar.mark_text(align="left", dx=4, color="#1d2d3e").encode(text="Süre (gün):Q")
+        st.altair_chart((bar + txt).properties(height=240), width="stretch")
+        st.caption("Turuncu: 21 günü aşan firma")
+
+st.markdown("**Aylık akış:** açılan, gelen ve onaylanan kalıp")
+ay = []
+for r in L:
+    if r.get("to_tarih"):
+        ay.append({"Ay": r["to_tarih"].strftime("%Y-%m"), "Seri": "Açılan (TO)"})
+    if r.get("gelis"):
+        ay.append({"Ay": r["gelis"].strftime("%Y-%m"), "Seri": "Gelen"})
+    T = r.get("testler") or []
+    if r.get("numune") == "OK" and T and T[-1].get("tarih"):
+        ay.append({"Ay": T[-1]["tarih"].strftime("%Y-%m"), "Seri": "Numune OK"})
+if ay:
+    ad = pd.DataFrame(ay).value_counts().rename("Adet").reset_index()
+    ch = alt.Chart(ad).mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3).encode(
+        x=alt.X("Ay:N", title=None), xOffset="Seri:N", y=alt.Y("Adet:Q", title="kalıp"),
+        color=alt.Color("Seri:N", scale=alt.Scale(domain=["Açılan (TO)", "Gelen", "Numune OK"], range=[GY, BL, GR]),
+                        legend=alt.Legend(orient="top", title=None)), tooltip=["Ay", "Seri", "Adet"])
+    st.altair_chart(ch.properties(height=260), width="stretch")
+
+a, b = st.columns(2, gap="large")
+with a:
+    st.markdown("**Açık kalıpların yaşı**")
+    st.bar_chart(pd.DataFrame(kpi.age_buckets(L, today), columns=["Yaş", "Adet"]).set_index("Yaş"), color=BL, height=220)
 with b:
-    st.subheader("Müşteri bazında durum")
+    st.markdown("**Müşteri bazında durum** (ilk 10)")
     md = pd.DataFrame([{"Müşteri": r.get("musteri"), "Durum": r.get("durum")} for r in L])
     if not md.empty:
         pv = md.pivot_table(index="Müşteri", columns="Durum", aggfunc="size", fill_value=0)
@@ -64,32 +140,21 @@ with b:
             if col not in pv:
                 pv[col] = 0
         pv = pv[["HAZIR", "TEST", "BİTMEDİ"]]
-        pv = pv.loc[pv.sum(axis=1).sort_values(ascending=False).index[:12]]
-        st.bar_chart(pv, horizontal=True, color=["#256f3a", "#e76500", "#aa0808"], height=360)
+        pv = pv.loc[pv.sum(axis=1).sort_values(ascending=False).index[:10]]
+        st.bar_chart(pv, horizontal=True, color=[GR, BL, OR], height=260)
 
-a, b = st.columns(2, gap="large")
-with a:
-    st.subheader("Açık kalıpların yaşı")
-    st.bar_chart(pd.DataFrame(kpi.age_buckets(L, today), columns=["Yaş", "Adet"]).set_index("Yaş"), color="#0064d9", height=260)
-    st.caption("Açık = durumu HAZIR olmayan. Yaş: teknik ofis tarihinden bugüne gün.")
-with b:
-    st.subheader("Aylık kalıp açılışı")
-    mon = pd.Series([r["to_tarih"].strftime("%Y-%m") for r in L if r.get("to_tarih")]).value_counts().sort_index()
-    st.bar_chart(mon.rename("Adet"), color="#0064d9", height=260)
-
-a, b = st.columns(2, gap="large")
-with a:
-    st.subheader("Termini geçen, gelmeyen kalıplar")
+with st.expander("Tablolar: tedarikçi performansı, termini geçenler, veri kalitesi"):
+    st.markdown("**Tedarikçi performansı**")
+    st.dataframe(ui.clean(fdf), hide_index=True, width="stretch")
+    st.markdown("**Termini geçen, gelmeyen kalıplar**")
     late = sorted([r for r in L if kpi.is_late(r, today)], key=lambda r: r["termin"])
     if late:
         st.dataframe(ui.clean(pd.DataFrame([{"Kod": r["kod"], "Müşteri": r.get("musteri"), "Firma": r.get("firma"),
-                                    "Termin": r["termin"], "Gecikme (gün)": (today - r["termin"]).days} for r in late])),
+                                             "Termin": r["termin"], "Gecikme (gün)": (today - r["termin"]).days} for r in late])),
                      hide_index=True, width="stretch")
     else:
         st.success("Termini geçen kalıp yok.")
-with b:
-    st.subheader("Veri kalitesi")
+    st.markdown("**Veri kalitesi**")
     dq = pd.DataFrame(kpi.data_quality(L), columns=["Kontrol", "Eksik kayıt"])
     dq["Oran %"] = (100 * dq["Eksik kayıt"] / max(1, len(L))).round(0).astype(int)
     st.dataframe(ui.clean(dq), hide_index=True, width="stretch")
-    st.caption("Eksik alan KPI'ları bozar. Hedef: her satır sıfır.")

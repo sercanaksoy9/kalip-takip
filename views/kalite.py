@@ -32,22 +32,17 @@ with sol:
     if q:
         L = [r for r in L if q.upper() in f"{r['kod']} {r.get('musteri') or ''}".upper()]
     L.sort(key=lambda r: r.get("gelis") or date.max)
-    df = pd.DataFrame([{"Kod": r["kod"], "Müşteri": r.get("musteri"), "Firma": r.get("firma"), "Geliş": r.get("gelis"),
-                        "Test": len(r["testler"]), "Son test": r["testler"][-1]["tarih"] if r["testler"] else None,
-                        "Numune": r.get("numune") or "–",
-                        "Pixera": f"✓ {r['rapor_n']}" if r.get("rapor_n") else "–"} for r in L])
-    if df.empty:
-        st.info("Sonuç bekleyen kalıp yok.")
-        sel_kod = None
-    else:
-        ev = st.dataframe(ui.clean(df), hide_index=True, width="stretch", height=min(520, 40 + 35 * len(df)), on_select="rerun",
-                          selection_mode="single-row", key=f"ts_tab_{f}")
-        idx = ev.selection.rows
-        sel_kod = df.iloc[idx[0]]["Kod"] if idx else None
-    st.caption(f"{len(L)} kalıp · satıra tıklayarak seçin")
+    import eksik as _eks
+    qk = st.query_params.get("kod")
+    if qk and st.session_state.get("ka_qk") != qk:
+        st.session_state["ka_sel"], st.session_state["ka_qk"] = qk, qk
+    st.caption(f"{len(L)} kalıp · kartı seçin")
+    if not L:
+        st.info("Bu listede kalıp yok.")
+    sel_kod = ui.kart_listesi(L, "ka_sel", date.today(), "ka",
+                              lambda r: sum(1 for e in _eks.kontrol(r) if e.bolum == _eks.KA and e.seviye != _eks.BILGI))
 
 with sag:
-    sel_kod = sel_kod or st.query_params.get("kod")
     r = next((x for x in rows if x["kod"] == sel_kod), None)
     if not r:
         st.subheader("Kalıp seçin")
@@ -55,6 +50,7 @@ with sag:
         st.stop()
     st.subheader(r["kod"])
     ui.obj_head(r)
+    ui.test_zaman_cizelgesi(r)
     ui.kalip_eksikleri(r, "Kalite")
     if r.get("numune_termin"):
         st.caption(f"Numune termini: {ui.fmt(r['numune_termin'])} (Teknik Ofis ve Kalıphane girer)")

@@ -44,36 +44,30 @@ with sag:
         L = [r for r in rows if r.get("durum") == "BİTMEDİ"]
     if q:
         L = [r for r in L if q.upper() in f"{r['kod']} {r.get('musteri') or ''} {r.get('firma') or ''}".upper()]
-    L.sort(key=lambda r: (r.get("no") or 10**9))
-    df = pd.DataFrame([{
-        "NO": r.get("no"), "Onay": r.get("onay"), "TO tarihi": r.get("to_tarih"), "Müşteri": r.get("musteri"),
-        "Kod": r["kod"], "Firma": r.get("firma"), "Neden": r.get("neden"), "Ebat": r.get("ebat"),
-        "Bolster": r.get("bolster"), "Pres": r.get("pres"), "Durum": r.get("durum"), "Termin": r.get("termin"), "Geliş": r.get("gelis"),
-        "Numune termin": r.get("numune_termin")} for r in L])
-    sel_kod = None
-    if df.empty:
-        st.info("Bu listede kalıp yok.")
-    else:
-        ev = st.dataframe(ui.clean(df), hide_index=True, width="stretch", height=min(560, 40 + 35 * len(df)),
-                          on_select="rerun", selection_mode="single-row", key=f"tk_tab_{f}")
-        idx = ev.selection.rows
-        sel_kod = df.iloc[idx[0]]["Kod"] if idx else None
-    st.caption(f"{len(L)} kalıp · düzenlemek için satıra tıklayın")
+    L.sort(key=lambda r: (r.get("no") or 10**9), reverse=True)
+    import eksik as _eks
+    qk = st.query_params.get("kod")
+    if qk and st.session_state.get("tk_qk") != qk:
+        st.session_state["tk_sel"], st.session_state["tk_qk"] = qk, qk
+    st.caption(f"{len(L)} kalıp · düzenlemek için kartı seçin")
+    sel_kod = ui.kart_listesi(L, "tk_sel", today, "tk",
+                              lambda r: sum(1 for e in _eks.kontrol(r, today) if e.bolum == _eks.TK and e.seviye != _eks.BILGI))
 
 # ---- Sol: kayıt formu (Excel sütun sırası)
 with sol:
-    edit = by.get(sel_kod) or by.get(st.query_params.get("kod"))
+    edit = by.get(sel_kod)
     e = edit or {}
     if edit:
         st.subheader(f"{edit['kod']} düzenleniyor")
-        if not sel_kod and st.button("Yeni kayda geç", icon=":material/add:"):
+        if st.button("Yeni kayıt aç", icon=":material/add:"):
+            st.session_state["tk_sel"] = None
             st.query_params.clear()
             st.rerun()
-        st.caption("Yeni kayıt için listedeki seçimi kaldırın.")
         ui.kalip_eksikleri(edit, "Teknik Ofis ve Kalıphane")
     else:
         st.subheader("Yeni kalıp kaydı")
     with st.form(f"tk_form_{e.get('kod', 'yeni')}", clear_on_submit=not edit):
+        st.markdown('<div class="sec">1 · Kayıt</div>', unsafe_allow_html=True)
         c1, c2 = st.columns(2)
         c1.text_input("NO", value=str(e.get("no") or sonraki_no), disabled=True, help="Otomatik verilir")
         onay = c2.date_input("Kalıp onay tarihi", value=e.get("onay"), format="DD.MM.YYYY")
@@ -90,11 +84,15 @@ with sol:
         fir_new = c2.text_input("Yeni firma adı", placeholder="Listede yoksa")
         neden = c1.selectbox("Yapılış nedeni *", [""] + rules.NEDENLER,
                              index=([""] + rules.NEDENLER).index(e.get("neden") or ""))
-        ebat = c2.text_input("Kalıp ebatı", value=e.get("ebat") or "", placeholder="260X160X2")
-        bolster = c1.text_input("Bolster", value=e.get("bolster") or "", placeholder="BOLSTER / YAPILACAK / ORTAK BOLSTER")
+        st.markdown('<div class="sec">2 · Kalıp ve tedarik</div>', unsafe_allow_html=True)
+        c1, c2 = st.columns(2)
+        ebat = c1.text_input("Kalıp ebatı", value=e.get("ebat") or "", placeholder="260X160X2")
+        bolster = c2.text_input("Bolster", value=e.get("bolster") or "", placeholder="BOLSTER / YAPILACAK / ORTAK BOLSTER")
         _cap = (kpi.parse_ebat(e.get("ebat")) or (None,))[0]
-        durum = c2.selectbox("Kalıp durumu *", rules.DURUMLAR, index=rules.DURUMLAR.index(e.get("durum") or "BİTMEDİ"))
         termin = c1.date_input("Kalıp termini", value=e.get("termin"), format="DD.MM.YYYY", help="Firma verildiyse zorunlu")
+        st.markdown('<div class="sec">3 · Kalıphane / geliş</div>', unsafe_allow_html=True)
+        c1, c2 = st.columns(2)
+        durum = c1.selectbox("Kalıp durumu *", rules.DURUMLAR, index=rules.DURUMLAR.index(e.get("durum") or "BİTMEDİ"))
         gelis = c2.date_input("Geliş tarihi", value=e.get("gelis"), format="DD.MM.YYYY")
         numune_termin = c1.date_input("Numune termin tarihi", value=e.get("numune_termin"), format="DD.MM.YYYY")
         _mevcut = presler.ayir(e.get("pres"))
