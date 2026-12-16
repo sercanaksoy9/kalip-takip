@@ -297,6 +297,15 @@ CARD_CSS = """
 .kc .pg{display:flex;gap:4px}.kc .pg i{flex:1;height:6px;border-radius:3px;background:#e3e8ee}
 .kc .pg i.on{background:var(--c,#0064d9)}
 .kc.done{background:#f1faf3}
+.kc.ust{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:none;margin-bottom:0}
+.kc.ust .srt{padding-right:7%}
+[class*="st-key-ks_"]{margin-top:-.55rem;background:#fff;border:1px solid var(--line);border-top:none;
+ border-radius:0 0 12px 12px;padding:0 12px 10px 14px;gap:0}
+[class*="st-key-ks_"]{overflow:visible!important}
+[class*="st-key-ks_"] button{min-height:30px;padding:1px 6px;border-radius:8px}
+[class*="st-key-kb_"][class*="_menu"] button{border-color:var(--line)}
+[class*="st-key-ks_"] button p{font-size:12.5px}
+[class*="st-key-ks_"] button:disabled{background:transparent;border-color:transparent;color:#7a8ea3}
 .kc .srt{display:flex;gap:6px;margin-top:6px}
 .kc .stp{flex:1;text-align:center;font-size:11px;color:#9aa8b6;line-height:1.25}
 .kc .stp>i{display:block;height:6px;border-radius:3px;margin-bottom:6px}
@@ -379,7 +388,7 @@ def _logo14() -> str:
     return marka.logo_html(14)
 
 
-def asama_seridi(r: dict, a: int) -> str:
+def asama_seridi(r: dict, a: int, etiket: bool = True) -> str:
     """Kart altındaki 5 aşama: çubuk, ikon, ad ve altta bilgi. Biten aşama renkli, bekleyen gri."""
     import marka
     renk_on = "#256f3a" if a == 5 else "var(--c,#0064d9)"
@@ -399,9 +408,11 @@ def asama_seridi(r: dict, a: int) -> str:
                      + (f'<span class="as">{fmt(r["gelis"])}</span>' if r.get("gelis") else ""))
         else:
             alt_i = f'<span class="as">{alt[i] or "&nbsp;"}</span>'
-        etiket = "" if i == 2 else f"<b>{ad}</b>"  # Geldi yerine yalnızca ALBOND
+        et = "" if (i == 2 or not etiket) else f"<b>{ad}</b>"  # Geldi yerine yalnızca ALBOND
+        if not etiket and i == 2:
+            alt_i = (f'<span class="as">{fmt(r["gelis"])}</span>' if r.get("gelis") else '<span class="as">&nbsp;</span>')
         h.append(f'<div class="stp{" on" if on else ""}"><i style="background:{renk if on else "#e3e8ee"}"></i>'
-                 f'{ikon}{etiket}{alt_i}</div>')
+                 f'{ikon}{et}{alt_i}</div>')
     return '<div class="srt">' + "".join(h) + "</div>"
 
 
@@ -422,7 +433,9 @@ def _test_dots(r: dict) -> str:
                    for i in range(6))
 
 
-def kalip_kart(r: dict, today: date, secili: bool = False, mod: str = "tk", eksik_n: int = 0) -> str:
+def kalip_kart(r: dict, today: date, secili: bool = False, mod: str = "tk", eksik_n: int = 0,
+               butonlu: str = "") -> str:
+    """butonlu: altına Streamlit aşama butonları gelecekse o satırın key'i (kart alt kenarı ona bağlanır)."""
     renk = DURUM_RENK.get(r.get("durum"), "#8396a8")
     a = asama(r)
     if a == 5:
@@ -436,11 +449,14 @@ def kalip_kart(r: dict, today: date, secili: bool = False, mod: str = "tk", eksi
         alt_html = (f'<div class="dots">{_test_dots(r)}<span class="ch">{len(r.get("testler") or [])} test</span>'
                     + (f'<span class="ch ok">📄 Pixera {r["rapor_n"]}</span>' if r.get("rapor_n") else "") + "</div>")
     else:
-        alt_html = asama_seridi(r, a)
+        alt_html = asama_seridi(r, a, etiket=not butonlu)
     num = r.get("numune")
     badge = f'<span class="bd">{esc(r.get("durum") or "–")}</span>' + (
         f'<span class="bd" style="background:{"#256f3a" if num == "OK" else "#aa0808"}">{num}</span>' if num else "")
-    return (f'<div class="kc{" sel" if secili else ""}{" done" if a == 5 else ""}" style="--c:{renk}"><div class="t"><b>{esc(r["kod"])}</b>'
+    ek = (f'<style>.st-key-{butonlu}{{border-left:5px solid {renk}!important;'
+          f'{"border-color:#0064d9!important;" if secili else ""}{"background:#f1faf3!important;" if a == 5 else ""}}}</style>'
+          if butonlu else "")
+    return (ek + f'<div class="kc{" sel" if secili else ""}{" done" if a == 5 else ""}{" ust" if butonlu else ""}" style="--c:{renk}"><div class="t"><b>{esc(r["kod"])}</b>'
             f'<span class="m">{esc(r.get("musteri") or "")}</span>{badge}{_termin_chip(r, today)}{eks}</div>'
             f'<div class="sub">{alt}</div>{alt_html}</div>')
 

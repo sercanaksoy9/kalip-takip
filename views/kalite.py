@@ -13,7 +13,7 @@ store = storage.get_store()
 kisi = "Kalite"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header("Kalite", store.mode)
 st.title("Kalite: test ve numune")
-st.caption("Kalıbı kartından açın: Test adımında test tarihini, Onay adımında numune sonucunu (OK/NOK) girin. "
+st.caption("Kartın altındaki Test veya Onay başlığına tıklayın: Test tarihini ya da numune sonucunu (OK/NOK) girin. "
            "NOK çıkarsa sıradaki test eklenir. Kayıt, Firmada ve ALBOND adımlarını Teknik Ofis ve Kalıphane doldurur.")
 if not ui.gate("kalite", "Kalite"):
     st.stop()
@@ -72,7 +72,10 @@ def detay(r: dict):
             st.rerun()
 
 
+@st.dialog("Pixera raporu (PDF)", width="large")
 def pixera(r: dict):
+    if r.get("testler"):
+        ui.test_zaman_cizelgesi(r)
     st.markdown("**Pixera raporu (PDF)**")
     try:
         mevcut = storage.raporlar(r["kod"])
@@ -124,9 +127,18 @@ def pixera(r: dict):
                     st.error(f"Yüklenemedi: {str(e)[:300]}")
 
 
+def ka_ekstra(r: dict):
+    return [(f"Pixera raporu ({r.get('rapor_n') or 0})", ":material/picture_as_pdf:", pixera),
+            ("Detaylı düzenle (Test 1-6, OK/NOK)", ":material/tune:", detay),
+            ("Eksik alanlar", ":material/edit_note:", lambda x: ilerlet.eksikler(x, "Kalite"))]
+
+
+ilerlet.menu_isle(by, store, kisi, "ka", ka_ekstra)
+
+
 @st.fragment
 def liste():
-    """Kart listesi ayrı parça: Aç/Kapat, filtre ve sayfalama sadece bu bölümü yeniden çizer."""
+    """Kart listesi ayrı parça: filtre, arama ve sayfalama sadece bu bölümü yeniden çizer."""
     A = {r["kod"]: ui.asama(r) for r in rows}
     a, b = st.columns([6, 5], vertical_alignment="center")
     with a:
@@ -141,39 +153,18 @@ def liste():
     L.sort(key=lambda r: r.get("gelis") or date.max)
 
     qk = st.query_params.get("kod")
-    if qk and st.session_state.get("ka_qk") != qk:
-        st.session_state["ka_sel"], st.session_state["ka_qk"] = qk, qk
-    sel = st.session_state.get("ka_sel")
     say = {i: sum(1 for x in A.values() if x == i) for i in range(1, 6)}
     st.caption(f"{len(L)} kalıp listeleniyor · Test bekleyen {say[3]} · Sonuç bekleyen {say[4]} · "
-               f"NOK {sum(1 for r in rows if r.get('numune') == 'NOK')} · Tamamlanan {say[5]}")
-    if sel in by and sel == st.session_state.get("ka_qk") and A[sel] < 5 and all(r["kod"] != sel for r in L):
-        L = [by[sel]] + L
-    if not sel and (m := st.session_state.pop("ilerlet_msg", None)):
+               f"NOK {sum(1 for r in rows if r.get('numune') == 'NOK')} · Tamamlanan {say[5]} · Sıradaki adımın başlığına tıklayın")
+    if qk in by and A[qk] < 5 and all(r["kod"] != qk for r in L):
+        L = [by[qk]] + L
+    if m := st.session_state.pop("ilerlet_msg", None):
         st.toast(m, icon="✅")
-
     st.markdown(ui.CARD_CSS, unsafe_allow_html=True)
     goster = st.session_state.get("ka_sel_n", 15)
     for r in L[:goster]:
-        secili = r["kod"] == sel
-        k1, k2 = st.columns([12, 2], vertical_alignment="center")
         n_eks = sum(1 for e in _eks.kontrol(r, today) if e.bolum == _eks.KA and e.seviye != _eks.BILGI)
-        k1.markdown(ui.kalip_kart(r, today, secili, "tk", n_eks), unsafe_allow_html=True)
-        if k2.button("Kapat" if secili else "Aç", key=f"ka_sel_{r['kod']}", type="primary" if secili else "secondary",
-                     icon=":material/expand_less:" if secili else ":material/expand_more:", width="stretch"):
-            st.session_state["ka_sel"] = None if secili else r["kod"]
-            st.rerun(scope="fragment")
-        if secili:
-            ilerlet.panel(r, store, kisi, bolum="ka")
-            if r.get("testler"):
-                ui.test_zaman_cizelgesi(r)
-            ui.kalip_eksikleri(r, "Kalite")
-            if r.get("numune_termin"):
-                st.caption(f"Numune termini: {ui.fmt(r['numune_termin'])}")
-            with st.container(border=True):
-                pixera(r)
-            if st.button("Detaylı düzenle (Test 1-6, OK/NOK)", key=f"ka_det_{r['kod']}", icon=":material/tune:", type="tertiary"):
-                detay(r)
+        ilerlet.kart(r, store, kisi, "ka", today, n_eks, None, ka_ekstra(r), secili=r["kod"] == qk)
     if len(L) > goster and st.button(f"Daha fazla göster ({len(L) - goster})", key="ka_more"):
         st.session_state["ka_sel_n"] = goster + 15
         st.rerun(scope="fragment")

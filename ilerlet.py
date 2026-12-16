@@ -177,3 +177,82 @@ def panel(r: dict, store, kisi: str, firmalar: list[str] | None = None, bolum: s
         if a >= 2 and SAHIP[a] == bolum and b2.button("Son adımı geri al", key=f"ilr_geri_{bolum}_{r['kod']}",
                                                       icon=":material/undo:", type="tertiary"):
             _geri(r, store, kisi, a)
+
+
+def _aktif(r: dict, i: int, a: int, bolum: str) -> bool:
+    """Aşama butonu tıklanabilir mi? Sıradaki adım + adımın sahibi bölüm. Kalite'de NOK sonrası Test yeniden açılır."""
+    nok = r.get("numune") == "NOK"
+    n = len(r.get("testler") or [])
+    if SAHIP.get(i) != bolum:
+        return False
+    if i == 4:
+        return a == 3 or (a == 4 and nok and n < 6)
+    if i == 5:
+        return a == 4 and not nok
+    return i == a + 1
+
+
+@st.dialog("Diğer işlemler")
+def _menu(r: dict, store, kisi: str, bolum: str, ekstra) -> None:
+    a = ui.asama(r)
+    st.caption(f"{r['kod']} · {r.get('musteri') or ''} · {ui.ASAMALAR[a - 1] if a != 3 else 'ALBOND'}")
+    for etk, ikon, fn in ekstra or []:
+        if st.button(etk, icon=ikon, width="stretch"):
+            st.session_state["_menu_sec"] = (etk, r["kod"])
+            st.rerun()
+    if a >= 2 and SAHIP[a] == bolum and st.button(GERI[a][0], icon=":material/undo:", width="stretch"):
+        st.session_state["_menu_sec"] = ("__geri__", r["kod"])
+        st.rerun()
+
+
+def menu_isle(rows_by: dict, store, kisi: str, bolum: str, ekstra) -> None:
+    """Menü penceresinde seçilen işlemi bir sonraki çizimde aç (Streamlit'te iki pencere iç içe açılamaz)."""
+    sec = st.session_state.pop("_menu_sec", None)
+    if not sec or sec[1] not in rows_by:
+        return
+    r = rows_by[sec[1]]
+    if sec[0] == "__geri__":
+        _geri(r, store, kisi, ui.asama(r))
+        return
+    for etk, _, fn in ekstra(r) if callable(ekstra) else ekstra:
+        if etk == sec[0]:
+            fn(r)
+
+
+def kart(r: dict, store, kisi: str, bolum: str, today, n_eks: int = 0, firmalar=None, ekstra=None,
+         secili: bool = False) -> None:
+    """Kalıp kartı: üstte bilgi + ikon şeridi, altında doğrudan tıklanan aşama başlıkları ve ⋯ menüsü."""
+    a = ui.asama(r)
+    key = f"ks_{bolum}_{r['kod']}".replace("-", "_")
+    bk = "kb" + key[2:]  # buton key'leri farklı önekle (konteyner CSS'i butonlara bulaşmasın)
+    st.markdown(ui.kalip_kart(r, today, secili, "tk", n_eks, butonlu=key), unsafe_allow_html=True)
+    nok = r.get("numune") == "NOK"
+    n = len(r.get("testler") or [])
+    with st.container(key=key):
+        cols = st.columns([1, 1, 1, 1, 1, .4], gap="small", vertical_alignment="center")
+        for i, ad in enumerate(ui.ASAMALAR, start=1):
+            ad = "ALBOND" if i == 3 else ad
+            akt = _aktif(r, i, a, bolum)
+            if i == 4 and akt and a == 4:
+                ad = f"Test {n + 1}"
+            bitti = i <= a and not akt
+            kilit = not bitti and not akt and SAHIP.get(i) and SAHIP[i] != bolum
+            etiket = f"✓ {ad}" if bitti else (f"{ad} 🔒" if kilit else ad)
+            yardim = (f"{SAHIP_AD[SAHIP[i]]} dolduracak" if kilit else
+                      ("NOK: önce yeni test girin" if i == 5 and nok and a == 4 else None))
+            if cols[i - 1].button(etiket, key=f"{bk}_{i}", type="primary" if akt else "secondary", disabled=not akt,
+                                  help=yardim, width="stretch"):
+                {2: lambda: _firmada(r, store, kisi, firmalar or []), 3: lambda: _geldi(r, store, kisi),
+                 4: lambda: _test(r, store, kisi), 5: lambda: _onay(r, store, kisi)}[i]()
+        if cols[5].button("", key=f"{bk}_menu", icon=":material/more_vert:", help="Diğer işlemler", width="stretch"):
+            _menu(r, store, kisi, bolum, ekstra)
+
+
+@st.dialog("Eksik alanlar")
+def eksikler(r: dict, bolum_ad: str) -> None:
+    import eksik
+    L = [e for e in eksik.kontrol(r) if e.bolum == bolum_ad]
+    if not L:
+        st.success("Bu kalıpta bu bölüme ait eksik yok.")
+    for e in L:
+        (st.error if e.seviye == eksik.KRITIK else st.warning if e.seviye != eksik.BILGI else st.info)(e.mesaj)

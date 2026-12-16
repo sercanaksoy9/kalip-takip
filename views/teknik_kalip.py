@@ -15,8 +15,8 @@ store = storage.get_store()
 kisi = BOLUM = "Teknik Ofis ve Kalıphane"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header(BOLUM, store.mode)
 st.title(BOLUM)
-st.caption("Kalıbı kartından seçin ve sıradaki adıma tıklayın: Firmada → ALBOND. Test ve Onay Kalite ekranında girilir. "
-           "Her adım yalnızca kendi alanlarını sorar. Yeni kalıp için “Yeni kalıp” ile Kayıt adımını açın.")
+st.caption("Kartın altındaki sıradaki adıma tıklayın: Firmada → ALBOND. Test ve Onay Kalite ekranında girilir. "
+           "Yeni kalıp için “Yeni kalıp”, düzeltme için kartın ⋮ menüsü.")
 if not ui.gate("teknik-ofis", BOLUM):
     st.stop()
 
@@ -137,9 +137,14 @@ def detay(e: dict):
         st.rerun()
 
 
+ekstra = [("Detaylı düzenle", ":material/tune:", detay),
+          ("Eksik alanlar", ":material/edit_note:", lambda r: ilerlet.eksikler(r, BOLUM))]
+ilerlet.menu_isle(by, store, kisi, "tk", ekstra)
+
+
 @st.fragment
 def liste():
-    """Kart listesi ayrı parça: Aç/Kapat, filtre ve sayfalama sadece bu bölümü yeniden çizer."""
+    """Kart listesi ayrı parça: filtre, arama ve sayfalama sadece bu bölümü yeniden çizer."""
     # ---- Üst çubuk: filtre, arama, yeni kalıp
     a, b, c = st.columns([6, 4, 2], vertical_alignment="center")
     with a:
@@ -158,35 +163,19 @@ def liste():
     L.sort(key=lambda r: (r.get("no") or 10**9), reverse=True)
 
     qk = st.query_params.get("kod")
-    if qk and st.session_state.get("tk_qk") != qk:
-        st.session_state["tk_sel"], st.session_state["tk_qk"] = qk, qk
-    sel = st.session_state.get("tk_sel")
     say = {i: sum(1 for x in A.values() if x == i) for i in range(1, 6)}
     st.caption(f"{len(L)} kalıp listeleniyor · Kayıtta {say[1]} · Firmada {say[2]} · ALBOND {say[3]} · Testte {say[4]} · "
-               f"Tamamlanan {say[5]}")
-
+               f"Tamamlanan {say[5]} · Sıradaki adımın başlığına tıklayın")
     # uyarı linkinden gelen kalıp filtrede yoksa en üstte göster (tamamlananlar hariç)
-    if sel in by and sel == st.session_state.get("tk_qk") and A[sel] < 5 and all(r["kod"] != sel for r in L):
-        L = [by[sel]] + L
-
-    if not sel and (m := st.session_state.pop("ilerlet_msg", None)):
+    if qk in by and A[qk] < 5 and all(r["kod"] != qk for r in L):
+        L = [by[qk]] + L
+    if m := st.session_state.pop("ilerlet_msg", None):
         st.toast(m, icon="✅")
     st.markdown(ui.CARD_CSS, unsafe_allow_html=True)
     goster = st.session_state.get("tk_sel_n", 15)
     for r in L[:goster]:
-        secili = r["kod"] == sel
-        k1, k2 = st.columns([12, 2], vertical_alignment="center")
         n_eks = sum(1 for e in _eks.kontrol(r, today) if e.bolum == _eks.TK and e.seviye != _eks.BILGI)
-        k1.markdown(ui.kalip_kart(r, today, secili, "tk", n_eks), unsafe_allow_html=True)
-        if k2.button("Kapat" if secili else "Aç", key=f"tk_sel_{r['kod']}", type="primary" if secili else "secondary",
-                     icon=":material/expand_less:" if secili else ":material/expand_more:", width="stretch"):
-            st.session_state["tk_sel"] = None if secili else r["kod"]
-            st.rerun(scope="fragment")
-        if secili:
-            ilerlet.panel(r, store, kisi, firmalar, bolum="tk")
-            ui.kalip_eksikleri(r, BOLUM)
-            if st.button("Detaylı düzenle (tüm alanlar)", key=f"tk_det_{r['kod']}", icon=":material/tune:", type="tertiary"):
-                detay(r)
+        ilerlet.kart(r, store, kisi, "tk", today, n_eks, firmalar, ekstra, secili=r["kod"] == qk)
     if len(L) > goster and st.button(f"Daha fazla göster ({len(L) - goster})", key="tk_more"):
         st.session_state["tk_sel_n"] = goster + 15
         st.rerun(scope="fragment")
