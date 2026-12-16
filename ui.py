@@ -297,6 +297,16 @@ CARD_CSS = """
 .kc .pg{display:flex;gap:4px}.kc .pg i{flex:1;height:6px;border-radius:3px;background:#e3e8ee}
 .kc .pg i.on{background:var(--c,#0064d9)}
 .kc.done{background:#f1faf3}
+.kc .srt{display:flex;gap:6px;margin-top:6px}
+.kc .stp{flex:1;text-align:center;font-size:11px;color:#9aa8b6;line-height:1.25}
+.kc .stp>i{display:block;height:6px;border-radius:3px;margin-bottom:6px}
+.kc .stp svg{display:block;margin:0 auto 2px}
+.kc .stp b{display:block;font-weight:600;font-size:11.5px}
+.kc .stp.on b{color:#1d2d3e}
+.kc .stp .as{display:block;font-size:10.5px;color:#56687a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc .stp .lg{display:inline-block;opacity:.45;filter:grayscale(1)}.kc .stp .lg.on{opacity:1;filter:none}
+.kc .stp .lg .kt-wm{font-size:10px;font-weight:800;letter-spacing:.08em;color:#1f3b63;padding:0}
+.kc .stp .lg img{display:inline-block!important;height:14px}
 .kc .pl{display:flex;justify-content:space-between;font-size:10.5px;color:#7a8ea3;margin-top:3px}
 .kc .dots{display:flex;gap:6px;align-items:center;margin-top:2px}
 .kc .dots i,.tl i{width:12px;height:12px;border-radius:50%;background:#e3e8ee;display:inline-block;font-style:normal}
@@ -324,6 +334,53 @@ def asama(r: dict) -> int:
     if r.get("firma") or r.get("gonderim"):
         return 2
     return 1
+
+
+# Aşama ikonları (inline SVG, stroke = currentColor)
+_SVG = {
+    "evrak": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 12h6M10 15h6M10 18h4"/>',
+    # ekstrüzyon kalıbı: disk, profil boşlukları ve cıvata delikleri
+    "kalip": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2" stroke-dasharray="2 1.6"/>'
+             '<path d="M9.6 10.2h4.8v1.4h-3.2v2.2H9.6z" fill="currentColor" stroke="none"/>'
+             '<circle cx="12" cy="4.6" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="19.4" r=".9" fill="currentColor" stroke="none"/>'
+             '<circle cx="4.6" cy="12" r=".9" fill="currentColor" stroke="none"/><circle cx="19.4" cy="12" r=".9" fill="currentColor" stroke="none"/>',
+    "albond": '<path d="M3 20V9l9-5 9 5v11"/><path d="M8 20v-6h8v6"/><path d="M3 20h18"/>',
+    # pres: üst kiriş, kolonlar, piston, tabla
+    "pres": '<path d="M3 4h18v3H3zM5 7v13M19 7v13M3 20h18"/><path d="M10 7v4h4V7"/><path d="M8 11h8v2.5H8z"/>'
+            '<path d="M8 17h8v3H8z"/>',
+    "onay": '<circle cx="12" cy="12" r="9"/><path d="M7.5 12.3l3 3 6-6.3"/>',
+}
+_IKON_SIRA = ["evrak", "kalip", "albond", "pres", "onay"]
+
+
+def _svg(ad: str, renk: str) -> str:
+    return (f'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="{renk}" stroke-width="1.6" '
+            f'stroke-linecap="round" stroke-linejoin="round" style="color:{renk}">{_SVG[ad]}</svg>')
+
+
+def asama_seridi(r: dict, a: int) -> str:
+    """Kart altındaki 5 aşama: çubuk, ikon, ad ve altta bilgi. Biten aşama renkli, bekleyen gri."""
+    import marka
+    renk_on = "#256f3a" if a == 5 else "var(--c,#0064d9)"
+    T = r.get("testler") or []
+    alt = [fmt(r.get("to_tarih")) if r.get("to_tarih") else "",
+           esc(r.get("firma") or ""),
+           "",
+           f"{len(T)} test" if T else "",
+           "OK" if a == 5 else ""]
+    h = []
+    for i, ad in enumerate(ASAMALAR):
+        on = i < a
+        renk = renk_on if on else "#b8c2cc"
+        ikon = _svg(_IKON_SIRA[i], renk)
+        if i == 2:  # Geldi: Albond
+            alt_i = (f'<span class="lg{" on" if on else ""}">{marka.logo_html(14)}</span>'
+                     + (f'<span class="as">{fmt(r["gelis"])}</span>' if r.get("gelis") else ""))
+        else:
+            alt_i = f'<span class="as">{alt[i] or "&nbsp;"}</span>'
+        h.append(f'<div class="stp{" on" if on else ""}"><i style="background:{renk if on else "#e3e8ee"}"></i>'
+                 f'{ikon}<b>{ad}</b>{alt_i}</div>')
+    return '<div class="srt">' + "".join(h) + "</div>"
 
 
 def _termin_chip(r: dict, today: date) -> str:
@@ -357,8 +414,7 @@ def kalip_kart(r: dict, today: date, secili: bool = False, mod: str = "tk", eksi
         alt_html = (f'<div class="dots">{_test_dots(r)}<span class="ch">{len(r.get("testler") or [])} test</span>'
                     + (f'<span class="ch ok">📄 Pixera {r["rapor_n"]}</span>' if r.get("rapor_n") else "") + "</div>")
     else:
-        alt_html = ('<div class="pg">' + "".join(f'<i class="{"on" if i < a else ""}"></i>' for i in range(5)) + "</div>"
-                    + '<div class="pl">' + "".join(f"<span>{s}</span>" for s in ASAMALAR) + "</div>")
+        alt_html = asama_seridi(r, a)
     num = r.get("numune")
     badge = f'<span class="bd">{esc(r.get("durum") or "–")}</span>' + (
         f'<span class="bd" style="background:{"#256f3a" if num == "OK" else "#aa0808"}">{num}</span>' if num else "")

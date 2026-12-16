@@ -158,10 +158,12 @@ say = {i: sum(1 for x in A.values() if x == i) for i in range(1, 6)}
 st.caption(f"{len(L)} kalıp listeleniyor · Kayıtta {say[1]} · Firmada {say[2]} · Geldi {say[3]} · Testte {say[4]} · "
            f"Tamamlanan {say[5]}")
 
-# seçili kalıp filtrede yoksa en üstte göster
-if sel in by and all(r["kod"] != sel for r in L):
+# uyarı linkinden gelen kalıp filtrede yoksa en üstte göster (tamamlananlar hariç)
+if sel in by and sel == st.session_state.get("tk_qk") and A[sel] < 5 and all(r["kod"] != sel for r in L):
     L = [by[sel]] + L
 
+if not sel and (m := st.session_state.pop("ilerlet_msg", None)):
+    st.toast(m, icon="✅")
 st.markdown(ui.CARD_CSS, unsafe_allow_html=True)
 goster = st.session_state.get("tk_sel_n", 30)
 for r in L[:goster]:

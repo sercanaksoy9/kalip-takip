@@ -21,12 +21,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _kaydet(store, r: dict, alanlar: dict, islem: str, kisi: str) -> None:
+def _kaydet(store, r: dict, alanlar: dict, islem: str, kisi: str, kapat: bool = False) -> None:
     store.update(r["kod"], alanlar)
     log = {k: (v.isoformat() if isinstance(v, date) else v) for k, v in alanlar.items() if not k.endswith("_at")}
     store.log(r["kod"], BOLUM, kisi, {"islem": islem, **log})
     storage.refresh()
     st.session_state["ilerlet_msg"] = f"{r['kod']}: {islem}"
+    if kapat:
+        st.session_state["tk_sel"] = None
     st.rerun()
 
 
@@ -93,7 +95,7 @@ def _onay(r: dict, store, kisi: str) -> None:
                 "Kalite, Pixera raporunu kendi ekranından yükler.")
     if st.button("Onayla, kalıp tamamlandı", type="primary", width="stretch", icon=":material/verified:"):
         _kaydet(store, r, {"numune": "OK", "nok_neden": "", "durum": "HAZIR", "ts_by": kisi, "ts_at": _now()},
-                "Onaylandı (numune OK)", kisi)
+                "Onaylandı (numune OK), Tamamlananlara taşındı", kisi, kapat=True)
 
 
 GERI = {
