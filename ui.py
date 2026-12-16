@@ -167,43 +167,68 @@ HERO_CSS = """
 .kt-step b{display:block;color:#fff;font-size:12.5px;margin-top:6px}
 .kt-step small{display:block;color:#9fb8d4;font-size:11.5px}
 @keyframes kt-flow{0%{left:4%;opacity:0}5%{opacity:1}95%{opacity:1}100%{left:95%;opacity:0}}
-@keyframes kt-ram{0%,100%{transform:translateX(0)}50%{transform:translateX(26px)}}
-@keyframes kt-bil{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.62)}}
+@keyframes kt-spark{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(6px,-6px)}}
 @keyframes kt-prof{0%{stroke-dashoffset:0}100%{stroke-dashoffset:-40}}
-@keyframes kt-glow{0%,100%{opacity:.55}50%{opacity:1}}
-@keyframes kt-spark{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(14px,-12px)}}
-.kt-hero .ram{animation:kt-ram 3.2s ease-in-out infinite}
-.kt-hero .bil{transform-origin:214px 70px;transform-box:view-box;animation:kt-bil 3.2s ease-in-out infinite}
+/* 12 sn döngü: 0-25 CNC, 25-50 erozyon, 50-75 nitrasyon, 75-100 pres testi */
+@keyframes kt-cav{0%{stroke-dashoffset:100;fill-opacity:0}22%{stroke-dashoffset:0;fill-opacity:0}25%,100%{stroke-dashoffset:0;fill-opacity:1}}
+@keyframes kt-p1{0%,24%{opacity:1}25%,100%{opacity:0}}
+@keyframes kt-p2{0%,24%{opacity:0}25%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes kt-p3{0%,49%{opacity:0}55%,70%{opacity:.85}75%,100%{opacity:.6}}
+@keyframes kt-p4{0%,74%{opacity:0}78%,97%{opacity:1}100%{opacity:0}}
+@keyframes kt-edm{0%,24%{opacity:0;stroke-dashoffset:100}25%{opacity:1;stroke-dashoffset:100}47%{stroke-dashoffset:0;opacity:1}50%,100%{opacity:0}}
+@keyframes kt-h1{0%,24%{opacity:.9}25%,100%{opacity:.08}}
+@keyframes kt-h2{0%,24%{opacity:.08}25%,49%{opacity:.9}50%,100%{opacity:.08}}
+@keyframes kt-h3{0%,49%{opacity:.08}50%,74%{opacity:.9}75%,100%{opacity:.08}}
+@keyframes kt-h4{0%,74%{opacity:.08}75%,99%{opacity:.9}100%{opacity:.08}}
+.kt-hero .cav{stroke-dasharray:100;animation:kt-cav 12s linear infinite}
+.kt-hero .cnc{opacity:0;animation:kt-p1 12s linear infinite}
+.kt-hero .wire{opacity:0;animation:kt-p2 12s linear infinite}
+.kt-hero .edm{opacity:0;stroke-dasharray:100;animation:kt-edm 12s linear infinite}
+.kt-hero .nit{opacity:.6;animation:kt-p3 12s linear infinite}
+.kt-hero .alu,.kt-hero .out{opacity:0;animation:kt-p4 12s linear infinite}
+.kt-hero .hl{opacity:.08}.kt-hero .h1{animation:kt-h1 12s linear infinite}.kt-hero .h2{animation:kt-h2 12s linear infinite}
+.kt-hero .h3{animation:kt-h3 12s linear infinite}.kt-hero .h4{animation:kt-h4 12s linear infinite}
 .kt-hero .prof{stroke-dasharray:22 18;animation:kt-prof 1.1s linear infinite}
-.kt-hero .glow{animation:kt-glow 1.6s ease-in-out infinite}
-.kt-hero .spk{animation:kt-spark 1.4s ease-out infinite}
-.kt-hero .spk.s2{animation-delay:.5s}.kt-hero .spk.s3{animation-delay:.9s}
-@media (prefers-reduced-motion: reduce){.kt-hero *{animation:none!important}}
+.kt-hero .spk{animation:kt-spark .5s ease-out infinite}.kt-hero .s2{animation-delay:.25s}
+@media (prefers-reduced-motion: reduce){.kt-hero *{animation:none!important}.kt-hero .alu,.kt-hero .out{opacity:1}.kt-hero .cnc,.kt-hero .wire{display:none}}
 </style>
 """
 
 PRESS_SVG = """
-<svg class="press" viewBox="0 0 520 140" role="img" aria-label="Ekstrüzyon presi: billet kalıptan geçip profil oluyor">
+<svg class="press" viewBox="0 0 520 150" role="img" aria-label="Kalıp yapımı: CNC işleme, tel erozyon, nitrasyon, pres testi">
  <defs>
-  <linearGradient id="ktHot" x1="0" x2="1"><stop offset="0" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffc861"/></linearGradient>
-  <linearGradient id="ktSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb3c8"/><stop offset=".5" stop-color="#e3ebf3"/><stop offset="1" stop-color="#7d93aa"/></linearGradient>
+  <radialGradient id="ktDie" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#e6edf4"/><stop offset=".6" stop-color="#9fb2c6"/><stop offset="1" stop-color="#6c8299"/></radialGradient>
+  <radialGradient id="ktNit" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#d9c79a"/><stop offset=".6" stop-color="#8a7a5a"/><stop offset="1" stop-color="#4f4636"/></radialGradient>
   <linearGradient id="ktAlu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f8fc"/><stop offset=".5" stop-color="#c4d2e0"/><stop offset="1" stop-color="#eef3f8"/></linearGradient>
+  <path id="ktCav" d="M-34,-24 h68 v14 h-26 v36 h-16 v-36 h-26 z"/>
  </defs>
- <rect x="18" y="104" width="484" height="6" rx="3" fill="#1d4f80"/>
- <g class="ram"><rect x="28" y="56" width="70" height="28" rx="3" fill="url(#ktSteel)"/>
-  <rect x="98" y="50" width="12" height="40" rx="2" fill="#8aa1b8"/></g>
- <rect x="104" y="40" width="130" height="60" rx="6" fill="none" stroke="#5d86b0" stroke-width="3"/>
- <rect class="bil glow" x="114" y="52" width="100" height="36" rx="5" fill="url(#ktHot)"/>
- <text x="164" y="34" text-anchor="middle" fill="#9fb8d4" font-size="11" font-family="sans-serif">billet ~480°C</text>
- <rect x="232" y="30" width="26" height="80" rx="4" fill="url(#ktSteel)" stroke="#5d7a96"/>
- <rect x="240" y="62" width="10" height="16" fill="#0a2540"/>
- <text x="245" y="124" text-anchor="middle" fill="#9fb8d4" font-size="11" font-family="sans-serif">kalıp</text>
- <rect x="258" y="62" width="244" height="16" rx="2" fill="url(#ktAlu)"/>
- <line class="prof" x1="258" y1="70" x2="502" y2="70" stroke="#8aa1b8" stroke-width="2"/>
- <text x="440" y="54" text-anchor="middle" fill="#9fb8d4" font-size="11" font-family="sans-serif">profil →</text>
- <circle class="spk" cx="262" cy="60" r="1.8" fill="#ffd27a"/>
- <circle class="spk s2" cx="262" cy="80" r="1.5" fill="#ffd27a"/>
- <circle class="spk s3" cx="264" cy="66" r="1.2" fill="#ffe3a8"/>
+ <!-- kalıp diski (ön görünüş) -->
+ <g transform="translate(92,75)">
+  <circle r="62" fill="url(#ktDie)" stroke="#4f6c8a" stroke-width="2"/>
+  <circle class="nit" r="62" fill="url(#ktNit)"/>
+  <circle r="54" fill="none" stroke="rgba(10,37,64,.25)" stroke-dasharray="3 5"/>
+  <circle cx="-46" cy="-30" r="4" fill="#5d7690"/><circle cx="46" cy="-30" r="4" fill="#5d7690"/>
+  <circle cx="-46" cy="32" r="4" fill="#5d7690"/><circle cx="46" cy="32" r="4" fill="#5d7690"/>
+  <use href="#ktCav" class="cav" fill="#0a2540" stroke="#0a2540" stroke-width="2" pathLength="100"/>
+  <use href="#ktCav" class="edm" fill="none" stroke="#7fd3ff" stroke-width="2.2" pathLength="100"/>
+  <use href="#ktCav" class="alu" fill="url(#ktAlu)"/>
+  <g class="cnc"><circle r="7" fill="#e8eef5" stroke="#4f6c8a" stroke-width="2"><animateMotion dur="3s" repeatCount="indefinite" rotate="auto"><mpath href="#ktCav"/></animateMotion></circle></g>
+  <g class="wire"><g><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#ktCav"/></animateMotion>
+   <circle r="2.4" fill="#bfeaff"/><circle class="spk" r="1.5" cx="3" cy="-3" fill="#ffe08a"/><circle class="spk s2" r="1.3" cx="-3" cy="3" fill="#ffd27a"/></g></g>
+ </g>
+ <!-- yan görünüş: profil çıkışı (pres testi) -->
+ <g class="out"><rect x="154" y="68" width="70" height="14" rx="2" fill="url(#ktAlu)"/><line class="prof" x1="154" y1="75" x2="224" y2="75" stroke="#8aa1b8" stroke-width="2"/></g>
+ <!-- aşama listesi -->
+ <g font-family="sans-serif" font-size="13">
+  <rect class="hl h1" x="258" y="14" width="248" height="28" rx="14" fill="#0064d9"/>
+  <rect class="hl h2" x="258" y="46" width="248" height="28" rx="14" fill="#0064d9"/>
+  <rect class="hl h3" x="258" y="78" width="248" height="28" rx="14" fill="#0064d9"/>
+  <rect class="hl h4" x="258" y="110" width="248" height="28" rx="14" fill="#0064d9"/>
+  <text x="274" y="33" fill="#fff">1  CNC işleme · kalıp gözü açılıyor</text>
+  <text x="274" y="65" fill="#fff">2  Tel erozyon · profil formu</text>
+  <text x="274" y="97" fill="#fff">3  Nitrasyon · yüzey sertleştirme</text>
+  <text x="274" y="129" fill="#fff">4  Pres testi · ilk profil</text>
+ </g>
 </svg>
 """
 
