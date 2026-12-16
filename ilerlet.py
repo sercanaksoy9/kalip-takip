@@ -126,6 +126,7 @@ def panel(r: dict, store, kisi: str, firmalar: list[str]) -> None:
         cols = st.columns(5, gap="small")
         for i, ad in enumerate(ui.ASAMALAR, start=1):
             bitti, sira = i <= a, i == a + 1
+            ad = "ALBOND" if i == 3 else ad
             etiket = f"✓ {ad}" if bitti else ad
             if cols[i - 1].button(etiket, key=f"ilr_{r['kod']}_{i}", icon=None if bitti else IKON[i],
                                   type="primary" if sira else "secondary", disabled=not sira, width="stretch"):
@@ -136,7 +137,7 @@ def panel(r: dict, store, kisi: str, firmalar: list[str]) -> None:
         else:
             ipucu = {1: "Sıradaki adım: firmaya gönder (firma, gönderim tarihi, termin).",
                      2: f"Kalıp dışarıda: {r.get('firma') or '–'}, gönderim {ui.fmt(r.get('gonderim'))}, "
-                        f"termin {ui.fmt(r.get('termin'))}. Sıradaki: Geldi.",
+                        f"termin {ui.fmt(r.get('termin'))}. Sıradaki: ALBOND (geliş).",
                      3: f"Kalıp geldi ({ui.fmt(r.get('gelis'))}). Sıradaki: Test.",
                      4: f"Test {len(r.get('testler') or [])} yapıldı. Sıradaki: Onay."}[a]
             st.caption(ipucu)

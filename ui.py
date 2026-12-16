@@ -305,7 +305,7 @@ CARD_CSS = """
 .kc .stp.on b{color:#1d2d3e}
 .kc .stp .as{display:block;font-size:10.5px;color:#56687a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kc .stp .lg{display:inline-block;opacity:.45;filter:grayscale(1)}.kc .stp .lg.on{opacity:1;filter:none}
-.kc .stp .lg .kt-wm{font-size:10px;font-weight:800;letter-spacing:.08em;color:#1f3b63;padding:0}
+.kc .stp .lg{margin-top:1px}.kc .stp .lg .kt-wm{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:#1f3b63;padding:0}
 .kc .stp .lg img{display:inline-block!important;height:14px}
 .kc .pl{display:flex;justify-content:space-between;font-size:10.5px;color:#7a8ea3;margin-top:3px}
 .kc .dots{display:flex;gap:6px;align-items:center;margin-top:2px}
@@ -378,8 +378,9 @@ def asama_seridi(r: dict, a: int) -> str:
                      + (f'<span class="as">{fmt(r["gelis"])}</span>' if r.get("gelis") else ""))
         else:
             alt_i = f'<span class="as">{alt[i] or "&nbsp;"}</span>'
+        etiket = "" if i == 2 else f"<b>{ad}</b>"  # Geldi yerine yalnızca ALBOND
         h.append(f'<div class="stp{" on" if on else ""}"><i style="background:{renk if on else "#e3e8ee"}"></i>'
-                 f'{ikon}<b>{ad}</b>{alt_i}</div>')
+                 f'{ikon}{etiket}{alt_i}</div>')
     return '<div class="srt">' + "".join(h) + "</div>"
 
 

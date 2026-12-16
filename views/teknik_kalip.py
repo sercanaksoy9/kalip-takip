@@ -15,7 +15,7 @@ store = storage.get_store()
 kisi = BOLUM = "Teknik Ofis ve Kalıphane"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header(BOLUM, store.mode)
 st.title(BOLUM)
-st.caption("Kalıbı kartından seçin ve sıradaki adıma tıklayın: Firmada → Geldi → Test → Onay. "
+st.caption("Kalıbı kartından seçin ve sıradaki adıma tıklayın: Firmada → ALBOND → Test → Onay. "
            "Her adım yalnızca kendi alanlarını sorar. Yeni kalıp için “Yeni kalıp” ile Kayıt adımını açın.")
 if not ui.gate("teknik-ofis", BOLUM):
     st.stop()
@@ -155,7 +155,7 @@ if qk and st.session_state.get("tk_qk") != qk:
     st.session_state["tk_sel"], st.session_state["tk_qk"] = qk, qk
 sel = st.session_state.get("tk_sel")
 say = {i: sum(1 for x in A.values() if x == i) for i in range(1, 6)}
-st.caption(f"{len(L)} kalıp listeleniyor · Kayıtta {say[1]} · Firmada {say[2]} · Geldi {say[3]} · Testte {say[4]} · "
+st.caption(f"{len(L)} kalıp listeleniyor · Kayıtta {say[1]} · Firmada {say[2]} · ALBOND {say[3]} · Testte {say[4]} · "
            f"Tamamlanan {say[5]}")
 
 # uyarı linkinden gelen kalıp filtrede yoksa en üstte göster (tamamlananlar hariç)
