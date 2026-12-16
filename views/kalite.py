@@ -17,6 +17,7 @@ if not ui.gate("kalite", "Kalite"):
     st.stop()
 
 rows = storage.load_all()
+ui.eksik_banner("Kalite", rows)
 sol, sag = st.columns([6, 6], gap="large")
 
 with sol:
@@ -45,6 +46,7 @@ with sol:
     st.caption(f"{len(L)} kalıp · satıra tıklayarak seçin")
 
 with sag:
+    sel_kod = sel_kod or st.query_params.get("kod")
     r = next((x for x in rows if x["kod"] == sel_kod), None)
     if not r:
         st.subheader("Kalıp seçin")
@@ -52,6 +54,7 @@ with sag:
         st.stop()
     st.subheader(r["kod"])
     ui.obj_head(r)
+    ui.kalip_eksikleri(r, "Kalite")
     if r.get("numune_termin"):
         st.caption(f"Numune termini: {ui.fmt(r['numune_termin'])} (Teknik Ofis ve Kalıphane girer)")
     if not r.get("gelis"):

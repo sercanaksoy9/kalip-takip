@@ -20,6 +20,7 @@ if not ui.gate("teknik-ofis", "Teknik Ofis ve Kalıphane"):
 today = date.today()
 rows = storage.load_all()
 by = {r["kod"]: r for r in rows}
+ui.eksik_banner("Teknik Ofis ve Kalıphane", rows)
 musteriler = sorted({r["musteri"] for r in rows if r.get("musteri")})
 firmalar = sorted({r["firma"] for r in rows if r.get("firma")})
 YENI = "+ Yeni ekle"
@@ -58,11 +59,15 @@ with sag:
 
 # ---- Sol: kayıt formu (Excel sütun sırası)
 with sol:
-    edit = by.get(sel_kod)
+    edit = by.get(sel_kod) or by.get(st.query_params.get("kod"))
     e = edit or {}
     if edit:
         st.subheader(f"{edit['kod']} düzenleniyor")
+        if not sel_kod and st.button("Yeni kayda geç", icon=":material/add:"):
+            st.query_params.clear()
+            st.rerun()
         st.caption("Yeni kayıt için listedeki seçimi kaldırın.")
+        ui.kalip_eksikleri(edit, "Teknik Ofis ve Kalıphane")
     else:
         st.subheader("Yeni kalıp kaydı")
     with st.form(f"tk_form_{e.get('kod', 'yeni')}", clear_on_submit=not edit):

@@ -117,3 +117,30 @@ def clean(df):
         if any(isinstance(v, str) for v in vals) and any(not isinstance(v, str) for v in vals):
             out[c] = [v if isinstance(v, str) else (f"{v:g}" if isinstance(v, float) else str(v)) for v in vals]
     return out
+
+
+def eksik_banner(bolum: str, rows: list[dict]) -> None:
+    """Bölüm sayfasının üstünde eksik veri bildirimi. Oturumda ilk açılışta bir kez bildirim (toast) da gösterir."""
+    import eksik
+    o = eksik.ozet(rows)[bolum]
+    if not o["kalip"]:
+        st.success("Bu bölümde eksik veri yok.", icon=":material/check_circle:")
+        return
+    key = f"toast_{bolum}"
+    if not st.session_state.get(key):
+        st.toast(f"{bolum}: {o['kalip']} kalıpta eksik veri var", icon=":material/warning:")
+        st.session_state[key] = True
+    c1, c2 = st.columns([5, 1], vertical_alignment="center")
+    kritik = f", **{o['kritik']} kritik**" if o["kritik"] else ""
+    (c1.error if o["kritik"] else c1.warning)(
+        f"**Eksik veri: {o['kalip']} kalıp** ({o['toplam']} alan{kritik}). Bu bölümün doldurması gereken alanlar.",
+        icon=":material/warning:")
+    c2.page_link("views/uyarilar.py", label="Uyarı ekranı", icon=":material/arrow_forward:",
+                 query_params={"bolum": "kalite" if bolum == eksik.KA else "teknik"})
+
+
+def kalip_eksikleri(r: dict, bolum: str) -> None:
+    import eksik
+    L = [e for e in eksik.kontrol(r) if e.bolum == bolum]
+    if L:
+        st.warning("Bu kalıpta eksik: " + "; ".join(e.mesaj for e in L), icon=":material/edit_note:")

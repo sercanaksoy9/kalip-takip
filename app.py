@@ -5,6 +5,7 @@ st.set_page_config(page_title="Kalıp Takip Sistemi", page_icon="🗂️", layou
 pages = {
     "Genel": [
         st.Page("views/home.py", title="Ana sayfa", default=True),
+        st.Page("views/uyarilar.py", title="Uyarılar", url_path="uyarilar", icon=":material/warning:"),
     ],
     "Veri girişi": [
         st.Page("views/teknik_kalip.py", title="Teknik Ofis ve Kalıphane", url_path="teknik-ofis"),
