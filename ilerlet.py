@@ -80,7 +80,13 @@ def _test(r: dict, store, kisi: str) -> None:
     st.caption(f"{r['kod']} · geliş {ui.fmt(r.get('gelis'))}" + (f" · son test {ui.fmt(T[-1]['tarih'])}"
                                                                   f" ({T[-1].get('sonuc') or 'sonuçsuz'})" if T else ""))
     t = st.date_input(f"Test {n} tarihi *", value=date.today(), format="DD.MM.YYYY")
-    nt = st.text_input("Not", placeholder="Örn. 8\" pres, gece vardiyası")
+    import presler
+    p_ops = list(presler.VARSAYILAN)
+    kalip_p = [x for x in presler.ayir(r.get("pres")) if x in p_ops]
+    son_p = T[-1].get("pres") if T else ""
+    vars_p = son_p if son_p in p_ops else (kalip_p[0] if len(kalip_p) == 1 else None)
+    pres = st.segmented_control("Test alınan pres *", p_ops, default=vars_p, key=f"tp_{r['kod']}_{n}")
+    nt = st.text_input("Not", placeholder="Örn. gece vardiyası, billet 480 °C")
     sonuc = st.segmented_control(f"Test {n} sonucu *", ["OK", "NOK"], default=None)
     neden = st.text_area("NOK nedeni *", height=70, placeholder="Örn. et kalınlığı tolerans dışı") if sonuc == "NOK" else ""
     if sonuc == "OK":
@@ -94,19 +100,21 @@ def _test(r: dict, store, kisi: str) -> None:
             st.error("Test tarihi bir önceki adımdan önce olamaz")
         elif t > date.today():
             st.error("Test ileri tarihli olamaz")
+        elif not pres:
+            st.error("Test alınan presi seçin")
         elif sonuc == "NOK" and not neden.strip():
             st.error("NOK nedeni zorunlu")
         else:
-            T.append({"tarih": t, "sonuc": sonuc, "not": (nt.strip() + (" · " if nt.strip() and neden.strip() else "")
+            T.append({"tarih": t, "sonuc": sonuc, "pres": pres, "not": (nt.strip() + (" · " if nt.strip() and neden.strip() else "")
                                                          + neden.strip()) if sonuc == "NOK" else nt.strip()})
             if sonuc == "OK":
                 _kaydet(store, r, {"testler": T, "numune": "OK", "nok_neden": "", "durum": "HAZIR", "ts_by": kisi,
-                                   "ts_at": _now()}, f"Test {n} OK, kalıp onaylandı ve Tamamlananlara taşındı", kisi,
+                                   "ts_at": _now()}, f"Test {n} OK ({pres} pres), kalıp onaylandı ve Tamamlananlara taşındı", kisi,
                         kapat=True)
             else:
                 _kaydet(store, r, {"testler": T, "numune": "NOK", "nok_neden": neden.strip(), "durum": "TEST",
                                    "ts_by": kisi, "ts_at": _now()},
-                        f"Test {n} NOK" + (f", sıradaki Test {n + 1}" if n < 6 else ""), kisi)
+                        f"Test {n} NOK ({pres} pres)" + (f", sıradaki Test {n + 1}" if n < 6 else ""), kisi)
 
 
 @st.dialog("Numune sonucu")

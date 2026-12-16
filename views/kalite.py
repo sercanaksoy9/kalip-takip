@@ -56,7 +56,8 @@ def detay(r: dict):
         tests = []
         for i, d in enumerate(tarihler[:son + 1]):
             prev = eski[i] if i < len(eski) else {}
-            tests.append({"tarih": d, "sonuc": prev.get("sonuc") or "", "not": prev.get("not") or ""})
+            tests.append({"tarih": d, "sonuc": prev.get("sonuc") or "", "not": prev.get("not") or "",
+                          "pres": prev.get("pres") or ""})
         v = {"testler": tests, "numune": numune, "nok_neden": nok_neden.strip()}
         errs.update(rules.validate_ts(v, r))
         if errs:

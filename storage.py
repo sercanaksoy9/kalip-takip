@@ -29,7 +29,8 @@ def _decode(row: dict) -> dict:
     t = r.get("testler") or []
     if isinstance(t, str):
         t = json.loads(t)
-    r["testler"] = [{"tarih": _to_date(x.get("tarih")), "sonuc": x.get("sonuc") or "", "not": x.get("not") or ""} for x in t]
+    r["testler"] = [{"tarih": _to_date(x.get("tarih")), "sonuc": x.get("sonuc") or "", "not": x.get("not") or "",
+                     "pres": x.get("pres") or ""} for x in t]
     return r
 
 
@@ -40,7 +41,7 @@ def _encode(fields: dict) -> dict:
             out[k] = v.isoformat()
         elif k == "testler":
             out[k] = [{"tarih": x["tarih"].isoformat() if isinstance(x.get("tarih"), date) else x.get("tarih"),
-                       "sonuc": x.get("sonuc") or "", "not": x.get("not") or ""} for x in v]
+                       "sonuc": x.get("sonuc") or "", "not": x.get("not") or "", "pres": x.get("pres") or ""} for x in v]
         elif v == "":
             out[k] = None
         else:
