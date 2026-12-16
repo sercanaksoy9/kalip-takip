@@ -9,10 +9,10 @@ CSS = """
 <style>
 :root{--brand:#0064d9;--ink:#1d2d3e;--mut:#556b82;--line:#d9dde3;--pos:#256f3a;--warn:#c35500;--neg:#aa0808}
 html,body,[class*="css"]{font-family:"Noto Sans","Segoe UI",system-ui,sans-serif}
-.block-container{padding-top:1.4rem;max-width:1320px}
+.block-container{padding-top:3.2rem;max-width:1320px}
 h1,h2,h3{color:var(--ink);letter-spacing:0}
-.kt-shell{display:flex;align-items:center;gap:12px;padding:10px 16px;margin:-8px 0 18px;background:#fff;
-  border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 4px rgb(0 0 0/.05)}
+.kt-shell{display:flex;align-items:center;gap:12px;padding:10px 16px;margin:0 0 18px;background:#fff;
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 4px rgb(0 0 0/.05);flex-wrap:wrap}
 .kt-logo{width:34px;height:34px;border-radius:8px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
 .kt-shell b{font-size:16px;color:var(--ink)}.kt-shell span{color:var(--mut);font-size:14px}
 .kt-shell .sp{flex:1}.kt-mode{font-size:12.5px;color:var(--mut)}
@@ -49,6 +49,15 @@ def header(title: str, store_mode: str) -> None:
         f'<div class="sp"></div><div class="kt-mode">Veri: {esc(store_mode)}</div></div>',
         unsafe_allow_html=True,
     )
+    import storage
+    problem = getattr(storage.get_store(), "problem", "")
+    if problem:
+        c1, c2 = st.columns([6, 1])
+        c1.error(f"**Veritabanına bağlanılamadı, yerel deneme modundasınız. Girilen veri kalıcı değil.**\n\n{problem}")
+        if c2.button("Yeniden dene", key=f"retry_{title}"):
+            storage._store.clear()
+            storage.refresh()
+            st.rerun()
 
 
 def kisi_sidebar() -> str:
@@ -65,7 +74,8 @@ def gate(bolum_key: str, bolum_adi: str) -> bool:
         pins = dict(st.secrets.get("pins", {}))
     except Exception:
         pins = {}
-    pin = pins.get(bolum_key)
+    alias = {"test-numune": ["kalite", "pres-kalite", "pres"], "teknik-ofis": ["teknik_ofis"]}
+    pin = pins.get(bolum_key) or next((pins[a] for a in alias.get(bolum_key, []) if a in pins), None)
     if not pin or st.session_state.get(f"ok_{bolum_key}"):
         return True
     with st.form(f"pin_{bolum_key}"):

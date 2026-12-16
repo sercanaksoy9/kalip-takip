@@ -91,6 +91,7 @@ class SupabaseStore:
 class SqliteStore:
     """Deneme modu: kalıcıdır ama yalnızca bu makinede. Canlı kullanım için Supabase'i bağlayın."""
     mode = "Yerel deneme (SQLite)"
+    problem = ""
     COLS = ["kod", "no", "onay", "to_tarih", "musteri", "firma", "neden", "ebat", "bolster", "termin", "durum", "gelis",
             "numune_termin", "testler", "numune", "nok_neden", "kh_not", "kaynak", "to_by", "to_at", "kh_by", "kh_at",
             "ts_by", "ts_at", "created_at", "updated_at"]
@@ -147,22 +148,88 @@ class SqliteStore:
             return [dict(r) for r in c.execute(f"select * from {LOG} where kod=? order by at desc limit 50", (kod,))]
 
 
-@st.cache_resource
-def get_store():
+def _read_secrets() -> tuple[str, str, str]:
+    """(url, key, sorun). Hem [supabase] bölümünü hem düz SUPABASE_URL / SUPABASE_KEY anahtarlarını kabul eder."""
     try:
-        sb = st.secrets.get("supabase", {})
+        sec = st.secrets
+        keys = list(sec.keys())
+    except Exception as e:  # secrets.toml yok ya da TOML biçimi bozuk
+        msg = str(e)
+        if "No secrets" in msg or "not found" in msg.lower():
+            return "", "", "Secrets tanımlı değil (Streamlit > App settings > Secrets boş)."
+        return "", "", f"Secrets okunamadı, TOML biçimi bozuk olabilir: {msg[:200]}"
+    sb = {}
+    for name in ("supabase", "SUPABASE", "connections.supabase"):
+        if name in keys:
+            sb = {str(k).lower(): v for k, v in dict(sec[name]).items()}
+            break
+    url = str(sb.get("url") or sec.get("SUPABASE_URL", "") or "").strip()
+    key = str(sb.get("key") or sb.get("service_role") or sec.get("SUPABASE_KEY", "") or "").strip()
+    if not sb and not url and not key:
+        return "", "", ("Secrets'ta [supabase] bölümü bulunamadı. Bulunan anahtarlar: "
+                        + (", ".join(map(str, keys)) or "yok") + ".")
+    if not url:
+        return "", "", "Secrets'ta supabase url eksik."
+    if not key:
+        return "", "", "Secrets'ta supabase key eksik."
+    if not url.startswith("https://") or ".supabase.co" not in url:
+        return "", "", f"Supabase url biçimi hatalı: {url[:60]} (https://xxxx.supabase.co olmalı)."
+    if key.startswith("sb_publishable_") or '"role":"anon"' in _jwt_payload(key):
+        return "", "", ("Girilen anahtar herkese açık (publishable/anon) anahtar; tablolar RLS ile kapalı olduğu için okunamaz. "
+                         "service_role ya da sb_secret_ anahtarı girin.")
+    return url, key, ""
+
+
+def _jwt_payload(key: str) -> str:
+    try:
+        import base64
+        part = key.split(".")[1]
+        return base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)).decode().replace(" ", "")
     except Exception:
-        sb = {}
-    if sb.get("url") and sb.get("key"):
-        return SupabaseStore(sb["url"], sb["key"])
+        return ""
+
+
+def get_store():
+    """Secrets değişince (ör. sonradan girilince) önbellek kendiliğinden yenilenir."""
+    import hashlib
+    url, key, problem = _read_secrets()
+    fp = hashlib.sha256(f"{url}|{key}|{problem}".encode()).hexdigest()
+    return _store(fp, url, key, problem)
+
+
+@st.cache_resource(show_spinner=False)
+def _store(fp: str, url: str, key: str, problem: str):
+    if url and key:
+        try:
+            store = SupabaseStore(url, key)
+            store.c.table(TABLE).select("kod", count="exact").limit(1).execute()
+            return store
+        except Exception as e:
+            msg = str(e)
+            low = msg.lower()
+            if "invalid api key" in low or "401" in low or "jwt" in low or "unauthorized" in low:
+                problem = "Supabase anahtarı reddedildi (Invalid API key). Anahtarı yeniden kopyalayın; başında/sonunda boşluk olmasın."
+            elif "does not exist" in low or "42p01" in low or "pgrst205" in low:
+                problem = "Supabase'e bağlanıldı ama 'kalip' tablosu bulunamadı. URL doğru projeyi (yuda) gösteriyor mu?"
+            elif "name or service not known" in low or "nodename" in low or "connecterror" in low or "getaddrinfo" in low:
+                problem = "Supabase adresine ulaşılamadı. URL'yi kontrol edin."
+            else:
+                problem = f"Supabase bağlantı hatası: {msg[:300]}"
     (HERE / "data").mkdir(exist_ok=True)
-    return SqliteStore(str(HERE / "data" / "local.db"))
+    store = SqliteStore(str(HERE / "data" / "local.db"))
+    store.problem = problem
+    return store
 
 
 @st.cache_data(ttl=20, show_spinner=False)
-def load_all() -> list[dict]:
+def _load(mode_fp: str) -> list[dict]:
     return get_store().all()
 
 
+def load_all() -> list[dict]:
+    s = get_store()
+    return _load(f"{s.mode}|{id(s)}")
+
+
 def refresh() -> None:
-    load_all.clear()
+    _load.clear()
