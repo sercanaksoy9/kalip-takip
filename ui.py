@@ -314,7 +314,9 @@ CARD_CSS = """
 .kc .stp.on b{color:#1d2d3e}
 .kc .stp .as{display:block;font-size:10.5px;color:#56687a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kc .stp .lg{display:inline-block;opacity:.45;filter:grayscale(1)}.kc .stp .lg.on{opacity:1;filter:none}
-.kc .stp .lg{margin-top:1px}.kc .stp .lg .kt-wm{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:#1f3b63;padding:0}
+.kc .stp .lg{margin-top:1px}
+.kc .stp em.td{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7aa7d9;margin:0 1.5px}
+.kc .stp em.td.ok{background:#256f3a}.kc .stp em.td.nok{background:#aa0808}.kc .stp .lg .kt-wm{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:#1f3b63;padding:0}
 .kc .stp .lg img{display:inline-block!important;height:14px}
 .kc .pl{display:flex;justify-content:space-between;font-size:10.5px;color:#7a8ea3;margin-top:3px}
 .kc .dots{display:flex;gap:6px;align-items:center;margin-top:2px}
@@ -382,6 +384,12 @@ def _svg(ad: str, renk: str) -> str:
 CARD_CSS = CARD_CSS.replace("</style>", _ikon_css() + "\n</style>", 1)
 
 
+def _tsonuc(r: dict, j: int) -> str:
+    """Testin sonucu; eski kayıtlarda yalnızca numune sonucu var, o son teste yazılır."""
+    T = r.get("testler") or []
+    return T[j].get("sonuc") or (r.get("numune") or "" if j == len(T) - 1 else "")
+
+
 @st.cache_resource(show_spinner=False)
 def _logo14() -> str:
     import marka
@@ -396,7 +404,8 @@ def asama_seridi(r: dict, a: int, etiket: bool = True) -> str:
     alt = [fmt(r.get("to_tarih")) if r.get("to_tarih") else "",
            esc(r.get("firma") or ""),
            "",
-           f"{len(T)} test" if T else "",
+           "".join(f'<em class="td {({"OK": "ok", "NOK": "nok"}).get(_tsonuc(r, j), "")}" title="Test {j + 1}: '
+                   f'{_tsonuc(r, j) or "sonuçsuz"}"></em>' for j in range(len(T))) if T else "",
            "OK" if a == 5 else ""]
     h = []
     for i, ad in enumerate(ASAMALAR):

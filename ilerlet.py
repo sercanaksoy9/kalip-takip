@@ -77,20 +77,36 @@ def _test(r: dict, store, kisi: str) -> None:
     T = list(r.get("testler") or [])
     n = len(T) + 1
     onceki = T[-1]["tarih"] if T else r.get("gelis")
-    st.caption(f"{r['kod']} · geliş {ui.fmt(r.get('gelis'))}" + (f" · son test {ui.fmt(T[-1]['tarih'])}" if T else ""))
+    st.caption(f"{r['kod']} · geliş {ui.fmt(r.get('gelis'))}" + (f" · son test {ui.fmt(T[-1]['tarih'])}"
+                                                                  f" ({T[-1].get('sonuc') or 'sonuçsuz'})" if T else ""))
     t = st.date_input(f"Test {n} tarihi *", value=date.today(), format="DD.MM.YYYY")
     nt = st.text_input("Not", placeholder="Örn. 8\" pres, gece vardiyası")
-    if st.button(f"Test {n} yapıldı", type="primary", width="stretch"):
+    sonuc = st.segmented_control(f"Test {n} sonucu *", ["OK", "NOK"], default=None)
+    neden = st.text_area("NOK nedeni *", height=70, placeholder="Örn. et kalınlığı tolerans dışı") if sonuc == "NOK" else ""
+    if sonuc == "OK":
+        st.caption("Kalıp onaylanır (numune OK, HAZIR), kart yeşile döner ve Tamamlananlara geçer.")
+    elif sonuc == "NOK":
+        st.caption(f"Kalıp testte kalır, sıradaki adım Test {n + 1}." if n < 6 else "Bu 6. test; daha fazla test girilemez.")
+    if st.button("Kaydet", type="primary", width="stretch", disabled=not sonuc):
         if not t:
             st.error("Test tarihi girin")
         elif onceki and t < onceki:
             st.error("Test tarihi bir önceki adımdan önce olamaz")
         elif t > date.today():
             st.error("Test ileri tarihli olamaz")
+        elif sonuc == "NOK" and not neden.strip():
+            st.error("NOK nedeni zorunlu")
         else:
-            T.append({"tarih": t, "sonuc": "", "not": nt.strip()})
-            _kaydet(store, r, {"testler": T, "numune": None if r.get("numune") == "NOK" else r.get("numune"),
-                               "durum": "TEST", "ts_by": kisi}, f"Test {n} girildi", kisi)
+            T.append({"tarih": t, "sonuc": sonuc, "not": (nt.strip() + (" · " if nt.strip() and neden.strip() else "")
+                                                         + neden.strip()) if sonuc == "NOK" else nt.strip()})
+            if sonuc == "OK":
+                _kaydet(store, r, {"testler": T, "numune": "OK", "nok_neden": "", "durum": "HAZIR", "ts_by": kisi,
+                                   "ts_at": _now()}, f"Test {n} OK, kalıp onaylandı ve Tamamlananlara taşındı", kisi,
+                        kapat=True)
+            else:
+                _kaydet(store, r, {"testler": T, "numune": "NOK", "nok_neden": neden.strip(), "durum": "TEST",
+                                   "ts_by": kisi, "ts_at": _now()},
+                        f"Test {n} NOK" + (f", sıradaki Test {n + 1}" if n < 6 else ""), kisi)
 
 
 @st.dialog("Numune sonucu")
@@ -117,7 +133,9 @@ def _onay(r: dict, store, kisi: str) -> None:
 GERI = {
     2: ("Firmaya gönderimi geri al", lambda r: {"gonderim": None, "firma": None, "durum": "BİTMEDİ"}),
     3: ("Gelişi geri al", lambda r: {"gelis": None, "durum": "BİTMEDİ"}),
-    4: ("Son testi geri al", lambda r: {"testler": (r.get("testler") or [])[:-1], "numune": None, "durum": "TEST"}),
+    4: ("Son testi geri al", lambda r: {"testler": (r.get("testler") or [])[:-1], "durum": "TEST",
+                                         "numune": "NOK" if len(r.get("testler") or []) > 1 and
+                                         (r["testler"][-2].get("sonuc") == "NOK") else None}),
     5: ("Onayı geri al", lambda r: {"numune": None, "durum": "TEST", "ts_at": None}),
 }
 
@@ -187,8 +205,8 @@ def _aktif(r: dict, i: int, a: int, bolum: str) -> bool:
         return False
     if i == 4:
         return a == 3 or (a == 4 and nok and n < 6)
-    if i == 5:
-        return a == 4 and not nok
+    if i == 5:  # Onay test sonucuyla otomatik dolar; yalnızca sonucu girilmemiş eski testler için açık
+        return a == 4 and not nok and not (r.get("testler") or [{}])[-1].get("sonuc")
     return i == a + 1
 
 
@@ -239,7 +257,7 @@ def kart(r: dict, store, kisi: str, bolum: str, today, n_eks: int = 0, firmalar=
             kilit = not bitti and not akt and SAHIP.get(i) and SAHIP[i] != bolum
             etiket = f"✓ {ad}" if bitti else (f"{ad} 🔒" if kilit else ad)
             yardim = (f"{SAHIP_AD[SAHIP[i]]} dolduracak" if kilit else
-                      ("NOK: önce yeni test girin" if i == 5 and nok and a == 4 else None))
+                      ("Test sonucu OK girilince kendiliğinden dolar" if i == 5 and not akt and a < 5 else None))
             if cols[i - 1].button(etiket, key=f"{bk}_{i}", type="primary" if akt else "secondary", disabled=not akt,
                                   help=yardim, width="stretch"):
                 {2: lambda: _firmada(r, store, kisi, firmalar or []), 3: lambda: _geldi(r, store, kisi),

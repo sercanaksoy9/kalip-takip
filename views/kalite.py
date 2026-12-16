@@ -13,8 +13,8 @@ store = storage.get_store()
 kisi = "Kalite"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header("Kalite", store.mode)
 st.title("Kalite: test ve numune")
-st.caption("Kartın altındaki Test veya Onay başlığına tıklayın: Test tarihini ya da numune sonucunu (OK/NOK) girin. "
-           "NOK çıkarsa sıradaki test eklenir. Kayıt, Firmada ve ALBOND adımlarını Teknik Ofis ve Kalıphane doldurur.")
+st.caption("Kartın altındaki Test başlığına tıklayın: tarih, not ve sonucu (OK/NOK) girin. OK ise kalıp onaylanır, "
+           "NOK ise sıradaki teste geçer. Kayıt, Firmada ve ALBOND adımlarını Teknik Ofis ve Kalıphane doldurur.")
 if not ui.gate("kalite", "Kalite"):
     st.stop()
 
