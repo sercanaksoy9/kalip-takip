@@ -15,9 +15,7 @@ k = kpi.calc(rows)
 eo = eksik.ozet(rows)
 today = date.today()
 
-st.title("Yeni kalıp süreci, tek ekranda")
-st.caption("Teknik ofis ve kalıphane kaydı açıp gelişi işler, kalite test ve numuneyi kapatır. "
-           "Rapor her girişte güncellenir.")
+ui.hero(rows)
 
 
 def tile(title, sub, num, unit, page, tone=""):
