@@ -327,7 +327,7 @@ def _store(fp: str, url: str, key: str, problem: str):
     return store
 
 
-@st.cache_data(ttl=20, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def _load(mode_fp: str) -> list[dict]:
     return get_store().all()
 
@@ -345,5 +345,17 @@ def load_all() -> list[dict]:
         st.stop()
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _raporlar(mode_fp: str, kod: str) -> list[dict]:
+    return get_store().raporlar(kod)
+
+
+def raporlar(kod: str) -> list[dict]:
+    """Açık kartın Pixera listesi; her tıklamada Supabase'e gitmesin diye önbellekte tutulur."""
+    s = get_store()
+    return _raporlar(f"{s.mode}|{id(s)}", kod)
+
+
 def refresh() -> None:
     _load.clear()
+    _raporlar.clear()

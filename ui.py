@@ -353,9 +353,30 @@ _SVG = {
 _IKON_SIRA = ["evrak", "kalip", "albond", "pres", "onay"]
 
 
+def _ikon_css() -> str:
+    """İkonlar CSS mask olarak bir kez tanımlanır; kartlar yalnızca sınıf adı taşır (sayfa boyutu küçük kalır)."""
+    import urllib.parse
+    out = [".kc .ic{display:block;width:30px;height:30px;margin:0 auto 2px;background:currentColor;"
+           "-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}"]
+    for ad, g in _SVG.items():
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" '
+               f'stroke-linecap="round" stroke-linejoin="round">{g.replace("currentColor", "black")}</svg>')
+        u = "url(\"data:image/svg+xml," + urllib.parse.quote(svg) + "\")"
+        out.append(f".kc .ic-{ad}{{-webkit-mask-image:{u};mask-image:{u}}}")
+    return "\n".join(out)
+
+
 def _svg(ad: str, renk: str) -> str:
-    return (f'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="{renk}" stroke-width="1.6" '
-            f'stroke-linecap="round" stroke-linejoin="round" style="color:{renk}">{_SVG[ad]}</svg>')
+    return f'<span class="ic ic-{ad}" style="color:{renk}"></span>'
+
+
+CARD_CSS = CARD_CSS.replace("</style>", _ikon_css() + "\n</style>", 1)
+
+
+@st.cache_resource(show_spinner=False)
+def _logo14() -> str:
+    import marka
+    return marka.logo_html(14)
 
 
 def asama_seridi(r: dict, a: int) -> str:
@@ -374,7 +395,7 @@ def asama_seridi(r: dict, a: int) -> str:
         renk = renk_on if on else "#b8c2cc"
         ikon = _svg(_IKON_SIRA[i], renk)
         if i == 2:  # Geldi: Albond
-            alt_i = (f'<span class="lg{" on" if on else ""}">{marka.logo_html(14)}</span>'
+            alt_i = (f'<span class="lg{" on" if on else ""}">{_logo14()}</span>'
                      + (f'<span class="as">{fmt(r["gelis"])}</span>' if r.get("gelis") else ""))
         else:
             alt_i = f'<span class="as">{alt[i] or "&nbsp;"}</span>'
