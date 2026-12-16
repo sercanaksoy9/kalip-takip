@@ -7,6 +7,7 @@ import streamlit as st
 import kpi
 import presler
 import storage
+import marka
 import ui
 
 store = storage.get_store()
@@ -84,5 +85,5 @@ def xlsx() -> bytes:
     return buf.getvalue()
 
 
-st.download_button("Excel'e aktar", xlsx(), file_name=f"Kalip_Pres_Analizi_{today:%Y-%m-%d}.xlsx",
+st.download_button("Excel'e aktar", marka.excel_markala(xlsx(), "Pres Bazında Analiz"), file_name=f"Kalip_Pres_Analizi_{today:%Y-%m-%d}.xlsx",
                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")

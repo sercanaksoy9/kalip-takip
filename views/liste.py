@@ -6,6 +6,7 @@ import streamlit as st
 
 import kpi
 import storage
+import marka
 import ui
 
 store = storage.get_store()
@@ -72,7 +73,7 @@ def build_xlsx(L) -> bytes:
     return buf.getvalue()
 
 
-st.download_button("Excel'e aktar", build_xlsx(L), file_name=f"Kalip_Raporu_{today:%Y-%m-%d}.xlsx",
+st.download_button("Excel'e aktar", marka.excel_markala(build_xlsx(L), "Kalıp Raporu"), file_name=f"Kalip_Raporu_{today:%Y-%m-%d}.xlsx",
                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")
 view = excel_rows(L)[["KALIP KODU", "MÜŞTERİ", "YAPAN FİRMA", "YAPILIŞ NEDENİ", "KALIP EBATI", "TEKNİK OFİS İŞLEM TARİHİ",
                       "KALIP TERMİNİ", "GELİŞ TARİHİ", "KALIP DURUMU", "TEST SAYISI", "NUMUNE DURUMU", "PİXERA RAPORU"]] if L else pd.DataFrame()

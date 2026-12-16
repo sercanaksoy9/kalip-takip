@@ -6,6 +6,7 @@ import streamlit as st
 
 import kpi
 import storage
+import marka
 import ui
 
 store = storage.get_store()
@@ -110,5 +111,5 @@ def xlsx() -> bytes:
     return buf.getvalue()
 
 
-st.download_button("Excel'e aktar", xlsx(), file_name=f"Kalip_Cap_Paket_Raporu_{today:%Y-%m-%d}.xlsx",
+st.download_button("Excel'e aktar", marka.excel_markala(xlsx(), "Çap ve Paket Boyu Raporu"), file_name=f"Kalip_Cap_Paket_Raporu_{today:%Y-%m-%d}.xlsx",
                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")

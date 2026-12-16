@@ -9,10 +9,11 @@ CSS = """
 <style>
 :root{--brand:#0064d9;--ink:#1d2d3e;--mut:#556b82;--line:#d9dde3;--pos:#256f3a;--warn:#c35500;--neg:#aa0808}
 html,body,[class*="css"]{font-family:"Noto Sans","Segoe UI",system-ui,sans-serif}
-.block-container{padding-top:5rem;max-width:1320px}
+.block-container{padding-top:5.6rem;max-width:1380px}
 h1,h2,h3{color:var(--ink);letter-spacing:0}
-.kt-shell{display:flex;align-items:center;gap:12px;padding:10px 16px;margin:0 0 18px;background:#fff;
-  border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 4px rgb(0 0 0/.05);flex-wrap:wrap}
+.kt-shell{display:flex;align-items:center;gap:14px;padding:10px 18px;margin:0 0 18px;background:#fff;
+  border:1px solid var(--line);border-top:4px solid #0a3d7a;border-radius:10px;box-shadow:0 1px 4px rgb(0 0 0/.06);flex-wrap:wrap}
+.kt-div{width:1px;height:26px;background:var(--line)}.kt-crumb{color:var(--mut);font-size:14px}
 .kt-logo{width:34px;height:34px;border-radius:8px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
 .kt-shell b{font-size:16px;color:var(--ink)}.kt-shell span{color:var(--mut);font-size:14px}
 .kt-shell .sp{flex:1}.kt-mode{font-size:12.5px;color:var(--mut)}
@@ -29,6 +30,32 @@ h1,h2,h3{color:var(--ink);letter-spacing:0}
 .kt-obj{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:14px;margin:4px 0 12px}
 .kt-obj div span{display:block;font-size:12px;color:var(--mut)}
 div[data-testid="stForm"]{background:#fff;border:1px solid var(--line);border-radius:12px}
+.kt-bar{position:fixed;top:0;left:0;right:0;height:52px;z-index:999991;display:flex;align-items:center;gap:14px;
+  padding:0 18px;background:#1f3b63;color:#fff;box-shadow:0 1px 3px rgb(0 0 0/.25)}
+.kt-bar .kt-brand{background:#fff;border-radius:6px;padding:4px 10px;display:flex;align-items:center;height:36px}
+.kt-bar b{font-size:16px;color:#fff;white-space:nowrap}.kt-desc{color:#c8d6e8;font-size:13px;border-left:1px solid #4d6a92;padding-left:14px}
+.kt-bar .sp{flex:1}.kt-time{font-size:13px;color:#e6eef8;white-space:nowrap}
+.kt-pill{font-size:11px;font-weight:800;letter-spacing:.06em;border:1.5px solid #fff;border-radius:14px;padding:3px 10px;display:flex;
+  align-items:center;gap:6px;white-space:nowrap}.kt-pill i{width:7px;height:7px;border-radius:50%;background:#2ecc71}
+.kt-pill.off i{background:#f39c12}
+.kt-wm{font-weight:900;letter-spacing:.04em;font-size:17px;color:#1d2d3e}
+.kt-crumbs{font-size:13px;color:#1d2d3e;font-weight:600;margin:0 0 14px}
+header[data-testid="stHeader"]{top:52px;background:transparent}
+section[data-testid="stSidebar"]{top:52px!important;height:calc(100vh - 52px)!important;background:#fff;border-right:1px solid var(--line)}
+[data-testid="stNavSectionHeader"]{text-transform:uppercase;font-size:11.5px!important;letter-spacing:.08em;color:#7a8ea3!important;font-weight:700!important}
+[data-testid="stSidebarNavLink"][aria-current="page"]{background:#e8f1fc!important;border-left:3px solid #0064d9}
+[data-testid="stSidebarNavLink"][aria-current="page"] span{color:#0a4fa8!important;font-weight:700}
+@media (max-width: 900px){.kt-desc,.kt-time{display:none}}
+/* KPI kartı (referans tasarım) */
+.kp{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px 10px;box-shadow:0 1px 3px rgb(0 0 0/.04)}
+.kp .h{font-weight:700;color:var(--ink);font-size:15px}.kp .p{font-size:12.5px;color:var(--mut)}
+.kp .r{display:flex;align-items:baseline;gap:8px;margin:8px 0 10px}.kp .v{font-size:38px;font-weight:400;color:var(--ink);line-height:1}
+.kp .u{font-size:14px;color:var(--mut)}.kp .sp{flex:1}.kp .dl{font-size:12px;font-weight:700}
+.kp .dl.g{color:#256f3a}.kp .dl.b{color:#c35500}
+.kp .f{display:flex;justify-content:space-between;border-top:1px solid #eef1f4;padding-top:8px;font-size:12px;color:var(--mut)}
+.kp .st{font-weight:700}.kp .st:before{content:"●";margin-right:4px}.kp .st.n{color:#256f3a}.kp .st.d{color:#e6a100}.kp .st.a{color:#d93025}
+.kp .ic{float:right;font-size:20px}
+
 .stButton>button,.stDownloadButton>button,div[data-testid="stFormSubmitButton"]>button{border-radius:8px;font-weight:600}
 </style>
 """
@@ -44,9 +71,18 @@ def fmt(d: date | None) -> str:
 
 def header(title: str, store_mode: str) -> None:
     st.markdown(CSS, unsafe_allow_html=True)
+    import marka
+    import storage as _s
+    firma, uyg = marka.ad()
+    marka.sidebar_logo()
+    canli = store_mode == "Supabase"
+    from datetime import datetime as _dt
     st.markdown(
-        f'<div class="kt-shell"><div class="kt-logo">KT</div><b>Kalıp Takip Sistemi</b><span>{esc(title)}</span>'
-        f'<div class="sp"></div><div class="kt-mode">Veri: {esc(store_mode)}</div></div>',
+        f'<div class="kt-bar"><div class="kt-brand">{marka.logo_html(26)}</div><b>{esc(uyg)}</b>'
+        f'<span class="kt-desc">Teknik ofis, kalıphane ve kalite kalıp süreci panosu</span><div class="sp"></div>'
+        f'<span class="kt-time">Veri {_dt.now():%d.%m.%Y %H:%M}</span>'
+        f'<span class="kt-pill {"on" if canli else "off"}"><i></i>{"CANLI VERİ" if canli else "YEREL DENEME"}</span></div>'
+        f'<div class="kt-crumbs">Ana Sayfa{" › " + esc(title) if title != "Ana Sayfa" else ""}</div>',
         unsafe_allow_html=True,
     )
     import storage
@@ -239,7 +275,7 @@ def hero(rows: list[dict]) -> None:
     ]
     steps = "".join(f'<div class="kt-step{" on" if c else ""}"><i>{no}</i><b>{esc(ad)}</b>'
                     f'<small>{c} kalıp · {esc(alt)}</small></div>' for no, ad, c, alt in adimlar)
-    st.markdown(HERO_CSS + f'<div class="kt-hero"><div class="row"><div class="txt"><h1>Yeni kalıp süreci, tek ekranda</h1>'
+    st.markdown(HERO_CSS + f'<div class="kt-hero"><div class="row"><div class="txt"><h1>Kalıbın yolculuğu</h1>'
                 f'<p>Teknik ofis ve kalıphane kaydı açıp gelişi işler, kalite test ve numuneyi kapatır. '
                 f'Rapor her girişte güncellenir.</p></div>{PRESS_SVG}</div>'
                 f'<div class="kt-steps"><span class="flow"></span>{steps}</div></div>', unsafe_allow_html=True)
@@ -359,3 +395,14 @@ def test_zaman_cizelgesi(r: dict) -> None:
         else:
             h.append(f'<div><i></i><b>Test {i+1}</b>–</div>')
     st.markdown('<div class="tl">' + "".join(h) + "</div>", unsafe_allow_html=True)
+
+
+def kp_kart(baslik: str, donem: str, deger, birim: str = "", degisim: str = "", iyi: bool | None = None,
+            alt: str = "", durum: str = "n", ikon: str = "") -> str:
+    """Referans tasarımdaki KPI kartı. durum: n=Normal, d=Dikkat, a=Alarm."""
+    dl = f'<span class="dl {"g" if iyi else "b"}">{esc(degisim)}</span>' if degisim else ""
+    etiket = {"n": "Normal", "d": "Dikkat", "a": "Alarm"}.get(durum, "")
+    return (f'<div class="kp">{f"<span class=ic>{ikon}</span>" if ikon else ""}<div class="h">{esc(baslik)}</div>'
+            f'<div class="p">{esc(donem)}</div><div class="r"><span class="v">{esc(deger)}</span>'
+            f'<span class="u">{esc(birim)}</span><span class="sp"></span>{dl}</div>'
+            f'<div class="f"><span>{esc(alt)}</span><span class="st {durum}">{etiket}</span></div></div>')

@@ -1,21 +1,21 @@
 import streamlit as st
 
-st.set_page_config(page_title="Kalıp Takip Sistemi", page_icon="🗂️", layout="wide")
+st.set_page_config(page_title="Kalıp Takip Raporları", page_icon="🗂️", layout="wide")
 
 pages = {
     "Genel": [
-        st.Page("views/home.py", title="Ana sayfa", default=True),
+        st.Page("views/home.py", title="Ana Sayfa", icon=":material/home:", default=True),
         st.Page("views/uyarilar.py", title="Uyarılar", url_path="uyarilar", icon=":material/warning:"),
     ],
-    "Veri girişi": [
-        st.Page("views/teknik_kalip.py", title="Teknik Ofis ve Kalıphane", url_path="teknik-ofis"),
-        st.Page("views/kalite.py", title="Kalite", url_path="kalite"),
+    "Veri Girişi": [
+        st.Page("views/teknik_kalip.py", title="Teknik Ofis ve Kalıphane", icon=":material/precision_manufacturing:", url_path="teknik-ofis"),
+        st.Page("views/kalite.py", title="Kalite", icon=":material/verified:", url_path="kalite"),
     ],
     "Raporlama": [
-        st.Page("views/rapor.py", title="KPI panosu", url_path="rapor"),
-        st.Page("views/pres_rapor.py", title="Pres bazında", url_path="pres"),
-        st.Page("views/ebat_rapor.py", title="Çap ve paket boyu", url_path="cap-paket"),
-        st.Page("views/liste.py", title="Kalıp listesi", url_path="liste"),
+        st.Page("views/rapor.py", title="KPI Panosu", icon=":material/monitoring:", url_path="rapor"),
+        st.Page("views/pres_rapor.py", title="Pres Bazında", icon=":material/factory:", url_path="pres"),
+        st.Page("views/ebat_rapor.py", title="Çap ve Paket Boyu", icon=":material/straighten:", url_path="cap-paket"),
+        st.Page("views/liste.py", title="Kalıp Listesi", icon=":material/table_view:", url_path="liste"),
     ],
     # Eski linkler kırılmasın diye gizli yönlendirmeler
     "": [
