@@ -16,7 +16,7 @@ today = date.today()
 rows = storage.load_all()
 
 st.title("Pres bazında kalıp analizi")
-st.caption("Pres alanı Teknik Ofis ve Kalıphane formundan girilir. Ortak kalıp (ör. Pres 6 ve Pres 8) her iki presin "
+st.caption("Pres alanı Teknik Ofis ve Kalıphane formundan girilir. Ortak kalıp (ör. 6\" ve 8\") her iki presin "
            "satırında sayılır, toplam satırında bir kez sayılır.")
 
 c = st.columns(3)
@@ -36,9 +36,21 @@ cc = st.columns(3)
 for col, h in zip(cc, cards):
     col.markdown(h, unsafe_allow_html=True)
 
+# Pres dağılımı: yalnız 6", yalnız 8", ortak (ikisi birden)
+_P = presler.VARSAYILAN
+_grup = {}
+for r in girilen:
+    ps = set(presler.ayir(r["pres"]))
+    k = "Ortak (" + " + ".join(_P) + ")" if set(_P) <= ps else (f"Yalnız {next(iter(ps))}" if len(ps) == 1 else "Diğer")
+    _grup[k] = _grup.get(k, 0) + 1
+gc = st.columns(3)
+for col, k in zip(gc, [f"Yalnız {_P[0]}", f"Yalnız {_P[1]}", "Ortak (" + " + ".join(_P) + ")"]):
+    col.markdown(ui.kpi_card(f"{k} pres" if not k.startswith("Ortak") else k, _grup.get(k, 0), "kalıp"),
+                 unsafe_allow_html=True)
+
 if not girilen:
-    st.info("Henüz hiçbir kalıba pres girilmemiş. Pres listesini secrets'a ekleyip Teknik Ofis ve Kalıphane formundan "
-            "seçin. Çap → pres eşlemesi tanımlanırsa form, ebatı girilmiş kalıplar için presi önerir.")
+    st.info('Henüz hiçbir kalıba pres girilmemiş. Teknik Ofis ve Kalıphane ekranında Yeni kalıp ya da Detaylı düzenle '
+            'penceresinden 6" ve/veya 8" seçin. Ortak kalıpsa ikisini birden seçin.')
 
 KOL = {"adet": "Kalıp", "ortak": "Ortak", "acik": "Açık", "lead": "Ort. tedarik (gün)", "ilk_test_pct": "İlk test OK %",
        "ilk_test_n": "Sonuçlanan", "test_per_onay": "Onay başına test", "nok": "NOK", "gecikmis": "Termini geçen"}

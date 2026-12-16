@@ -72,36 +72,52 @@ def _geldi(r: dict, store, kisi: str) -> None:
             _kaydet(store, r, {"gelis": g, "durum": "TEST", "kh_by": kisi, "kh_at": _now()}, "Kalıp geldi", kisi)
 
 
-@st.dialog("Teste al")
+@st.dialog("Test girişi")
 def _test(r: dict, store, kisi: str) -> None:
-    st.caption(f"{r['kod']} · geliş {ui.fmt(r.get('gelis'))}. Bu tarih Kalite ekranında Test 1 olarak görünür.")
-    t = st.date_input("Test 1 tarihi *", value=date.today(), format="DD.MM.YYYY")
-    n = st.text_input("Not", placeholder="Örn. Pres 6, gece vardiyası")
-    if st.button("Test yapıldı", type="primary", width="stretch"):
+    T = list(r.get("testler") or [])
+    n = len(T) + 1
+    onceki = T[-1]["tarih"] if T else r.get("gelis")
+    st.caption(f"{r['kod']} · geliş {ui.fmt(r.get('gelis'))}" + (f" · son test {ui.fmt(T[-1]['tarih'])}" if T else ""))
+    t = st.date_input(f"Test {n} tarihi *", value=date.today(), format="DD.MM.YYYY")
+    nt = st.text_input("Not", placeholder="Örn. 8\" pres, gece vardiyası")
+    if st.button(f"Test {n} yapıldı", type="primary", width="stretch"):
         if not t:
             st.error("Test tarihi girin")
-        elif r.get("gelis") and t < r["gelis"]:
-            st.error("Test, geliş tarihinden önce olamaz")
+        elif onceki and t < onceki:
+            st.error("Test tarihi bir önceki adımdan önce olamaz")
+        elif t > date.today():
+            st.error("Test ileri tarihli olamaz")
         else:
-            _kaydet(store, r, {"testler": [{"tarih": t, "sonuc": "", "not": n.strip()}], "durum": "TEST",
-                               "ts_by": kisi}, "Test 1 girildi", kisi)
+            T.append({"tarih": t, "sonuc": "", "not": nt.strip()})
+            _kaydet(store, r, {"testler": T, "numune": None if r.get("numune") == "NOK" else r.get("numune"),
+                               "durum": "TEST", "ts_by": kisi}, f"Test {n} girildi", kisi)
 
 
-@st.dialog("Kalıbı onayla")
+@st.dialog("Numune sonucu")
 def _onay(r: dict, store, kisi: str) -> None:
     T = r.get("testler") or []
     st.caption(f"{r['kod']} · {len(T)} test · son test {ui.fmt(T[-1]['tarih']) if T else '–'}")
-    st.markdown("Numune **OK** olarak kaydedilecek, kalıp durumu **HAZIR** olacak ve kart yeşile dönecek. "
-                "Kalite, Pixera raporunu kendi ekranından yükler.")
-    if st.button("Onayla, kalıp tamamlandı", type="primary", width="stretch", icon=":material/verified:"):
-        _kaydet(store, r, {"numune": "OK", "nok_neden": "", "durum": "HAZIR", "ts_by": kisi, "ts_at": _now()},
-                "Onaylandı (numune OK), Tamamlananlara taşındı", kisi, kapat=True)
+    sonuc = st.segmented_control("Numune", ["OK", "NOK"], default=None)
+    neden = st.text_area("NOK nedeni *", height=70, placeholder="Örn. et kalınlığı tolerans dışı") if sonuc == "NOK" else ""
+    if sonuc == "OK":
+        st.caption("Kalıp HAZIR olacak, kart yeşile dönüp Tamamlananlara gidecek. Pixera raporunu yüklemeyi unutmayın.")
+    elif sonuc == "NOK" and len(T) < 6:
+        st.caption(f"Kalıp testte kalır, sonra Test {len(T) + 1} girilir.")
+    if st.button("Kaydet", type="primary", width="stretch", disabled=not sonuc):
+        if sonuc == "NOK" and not neden.strip():
+            st.error("NOK nedeni zorunlu")
+        elif sonuc == "OK":
+            _kaydet(store, r, {"numune": "OK", "nok_neden": "", "durum": "HAZIR", "ts_by": kisi, "ts_at": _now()},
+                    "Onaylandı (numune OK), Tamamlananlara taşındı", kisi, kapat=True)
+        else:
+            _kaydet(store, r, {"numune": "NOK", "nok_neden": neden.strip(), "durum": "TEST", "ts_by": kisi,
+                               "ts_at": _now()}, f"Numune NOK (Test {len(T)})", kisi)
 
 
 GERI = {
     2: ("Firmaya gönderimi geri al", lambda r: {"gonderim": None, "firma": None, "durum": "BİTMEDİ"}),
     3: ("Gelişi geri al", lambda r: {"gelis": None, "durum": "BİTMEDİ"}),
-    4: ("Testi geri al", lambda r: {"testler": [], "numune": None, "durum": "TEST"}),
+    4: ("Son testi geri al", lambda r: {"testler": (r.get("testler") or [])[:-1], "numune": None, "durum": "TEST"}),
     5: ("Onayı geri al", lambda r: {"numune": None, "durum": "TEST", "ts_at": None}),
 }
 
@@ -111,35 +127,53 @@ def _geri(r: dict, store, kisi: str, a: int) -> None:
     ad, f = GERI[a]
     st.markdown(f"**{r['kod']}** için *{ui.ASAMALAR[a - 1]}* adımı geri alınacak, kalıp *{ui.ASAMALAR[a - 2]}* aşamasına döner.")
     if a == 4 and len(r.get("testler") or []) > 1:
-        st.warning(f"Bu kalıpta {len(r['testler'])} test var, hepsi silinir. Tek testi düzeltmek için Kalite ekranını kullanın.")
+        st.caption(f"Yalnızca Test {len(r['testler'])} silinir, önceki testler kalır.")
     if st.button(ad, type="primary", width="stretch"):
         _kaydet(store, r, f(r), f"Geri alındı: {ui.ASAMALAR[a - 1]}", kisi)
 
 
-def panel(r: dict, store, kisi: str, firmalar: list[str]) -> None:
-    """Seçili kalıp için aşama butonları. Sadece sıradaki adım tıklanabilir."""
+SAHIP = {2: "tk", 3: "tk", 4: "ka", 5: "ka"}
+SAHIP_AD = {"tk": "Teknik Ofis ve Kalıphane", "ka": "Kalite"}
+
+
+def panel(r: dict, store, kisi: str, firmalar: list[str] | None = None, bolum: str = "tk") -> None:
+    """Seçili kalıp için aşama butonları. Sadece sıradaki adım ve yalnızca adımın sahibi bölüm ilerletebilir."""
     if msg := st.session_state.pop("ilerlet_msg", None):
         st.toast(msg, icon="✅")
     a = ui.asama(r)
+    T = r.get("testler") or []
     with st.container(border=True):
         st.markdown('<div class="sec">Kalıp ilerlet</div>', unsafe_allow_html=True)
         cols = st.columns(5, gap="small")
         for i, ad in enumerate(ui.ASAMALAR, start=1):
-            bitti, sira = i <= a, i == a + 1
             ad = "ALBOND" if i == 3 else ad
-            etiket = f"✓ {ad}" if bitti else ad
-            if cols[i - 1].button(etiket, key=f"ilr_{r['kod']}_{i}", icon=None if bitti else IKON[i],
-                                  type="primary" if sira else "secondary", disabled=not sira, width="stretch"):
-                {2: lambda: _firmada(r, store, kisi, firmalar), 3: lambda: _geldi(r, store, kisi),
+            bitti, sira = i <= a, i == a + 1 and not (i == 5 and r.get("numune") == "NOK")  # NOK sonrası önce yeni test
+            yetki = i == 1 or SAHIP[i] == bolum
+            etiket = f"✓ {ad}" if bitti else (ad if yetki else f"{ad} 🔒")
+            yardim = None if yetki else f"{SAHIP_AD[SAHIP[i]]} dolduracak"
+            if cols[i - 1].button(etiket, key=f"ilr_{bolum}_{r['kod']}_{i}", icon=None if bitti else IKON[i], help=yardim,
+                                  type="primary" if sira and yetki else "secondary", disabled=not (sira and yetki),
+                                  width="stretch"):
+                {2: lambda: _firmada(r, store, kisi, firmalar or []), 3: lambda: _geldi(r, store, kisi),
                  4: lambda: _test(r, store, kisi), 5: lambda: _onay(r, store, kisi)}[i]()
         if a == 5:
             st.success("Kalıp tamamlandı: numune OK, durum HAZIR.", icon=":material/verified:")
         else:
+            nok = r.get("numune") == "NOK"
             ipucu = {1: "Sıradaki adım: firmaya gönder (firma, gönderim tarihi, termin).",
                      2: f"Kalıp dışarıda: {r.get('firma') or '–'}, gönderim {ui.fmt(r.get('gonderim'))}, "
                         f"termin {ui.fmt(r.get('termin'))}. Sıradaki: ALBOND (geliş).",
                      3: f"Kalıp geldi ({ui.fmt(r.get('gelis'))}). Sıradaki: Test.",
-                     4: f"Test {len(r.get('testler') or [])} yapıldı. Sıradaki: Onay."}[a]
+                     4: f"Test {len(T)} yapıldı" + (f", numune NOK ({r.get('nok_neden') or 'neden yok'}). Sıradaki: Test {len(T) + 1}."
+                                                     if nok else ". Sıradaki: numune sonucu (Onay).")}[a]
+            sahip = SAHIP.get(a + 1)
+            if sahip and sahip != bolum:
+                ipucu += f" Bu adımı {SAHIP_AD[sahip]} dolduracak."
             st.caption(ipucu)
-        if a >= 2 and st.button("Son adımı geri al", key=f"ilr_geri_{r['kod']}", icon=":material/undo:", type="tertiary"):
+        b1, b2 = st.columns(2)
+        if bolum == "ka" and a == 4 and len(T) < 6 and b1.button(f"Test {len(T) + 1} ekle", key=f"ilr_ek_{r['kod']}",
+                                                                icon=":material/add:", type="primary" if r.get("numune") == "NOK" else "secondary"):
+            _test(r, store, kisi)
+        if a >= 2 and SAHIP[a] == bolum and b2.button("Son adımı geri al", key=f"ilr_geri_{bolum}_{r['kod']}",
+                                                      icon=":material/undo:", type="tertiary"):
             _geri(r, store, kisi, a)

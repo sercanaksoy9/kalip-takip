@@ -14,6 +14,7 @@ import streamlit as st
 
 
 AYRAC = ", "
+VARSAYILAN = ['6"', '8"']  # Albond presleri; ortak kalıp ikisini birden seçer. Secrets [presler] liste ile değiştirilebilir.
 
 
 def ayir(v) -> list[str]:
@@ -27,9 +28,9 @@ def birlestir(L) -> str:
 
 def liste(rows: list[dict] | None = None) -> list[str]:
     try:
-        L = list(st.secrets.get("presler", {}).get("liste", []))
+        L = list(st.secrets.get("presler", {}).get("liste", [])) or list(VARSAYILAN)
     except Exception:
-        L = []
+        L = list(VARSAYILAN)
     for r in rows or []:
         for p in ayir(r.get("pres")):
             if p not in L:

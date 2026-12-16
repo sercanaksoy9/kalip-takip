@@ -15,7 +15,7 @@ store = storage.get_store()
 kisi = BOLUM = "Teknik Ofis ve Kalıphane"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header(BOLUM, store.mode)
 st.title(BOLUM)
-st.caption("Kalıbı kartından seçin ve sıradaki adıma tıklayın: Firmada → ALBOND → Test → Onay. "
+st.caption("Kalıbı kartından seçin ve sıradaki adıma tıklayın: Firmada → ALBOND. Test ve Onay Kalite ekranında girilir. "
            "Her adım yalnızca kendi alanlarını sorar. Yeni kalıp için “Yeni kalıp” ile Kayıt adımını açın.")
 if not ui.gate("teknik-ofis", BOLUM):
     st.stop()
@@ -56,7 +56,7 @@ def _kayit_alanlari(e: dict, yeni: bool) -> dict:
     _oneri = _mevcut or cap_pres.get(_cap, [])
     with c2:
         pres_sel = st.multiselect("Pres", sorted(set(pres_list) | set(_oneri)), default=_oneri, accept_new_options=True,
-                                  placeholder="Seçin ya da yazın", help="Ortak kalıpsa birden çok pres seçin (ör. Pres 6 ve Pres 8).")
+                                  placeholder="Seçin ya da yazın", help='Ortak kalıpsa ikisini birden seçin (6" ve 8").')
     return {"kod": (kod or "").strip().upper(), "to_tarih": to_tarih, "onay": onay,
             "musteri": ((mus_new if mus_sel == YENI or not mus_sel else mus_sel) or "").strip().upper(),
             "neden": neden or "", "ebat": rules.norm_ebat(ebat), "bolster": bolster.strip(),
@@ -176,7 +176,7 @@ for r in L[:goster]:
         st.session_state["tk_sel"] = None if secili else r["kod"]
         st.rerun()
     if secili:
-        ilerlet.panel(r, store, kisi, firmalar)
+        ilerlet.panel(r, store, kisi, firmalar, bolum="tk")
         ui.kalip_eksikleri(r, BOLUM)
         if st.button("Detaylı düzenle (tüm alanlar)", key=f"tk_det_{r['kod']}", icon=":material/tune:", type="tertiary"):
             detay(r)

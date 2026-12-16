@@ -1,8 +1,10 @@
+"""Kalite: kart listesi + Test ve Onay adımları, Pixera raporu."""
 from datetime import date, datetime, timezone
 
-import pandas as pd
 import streamlit as st
 
+import eksik as _eks
+import ilerlet
 import rules
 import storage
 import ui
@@ -11,51 +13,19 @@ store = storage.get_store()
 kisi = "Kalite"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header("Kalite", store.mode)
 st.title("Kalite: test ve numune")
-st.caption("Test 1-6 üretim tarihlerini sırayla girin, ardından numune durumunu OK veya NOK işaretleyin. "
-           "Numune OK olunca kalıp durumu HAZIR olur.")
+st.caption("Kalıbı kartından açın: Test adımında test tarihini, Onay adımında numune sonucunu (OK/NOK) girin. "
+           "NOK çıkarsa sıradaki test eklenir. Kayıt, Firmada ve ALBOND adımlarını Teknik Ofis ve Kalıphane doldurur.")
 if not ui.gate("kalite", "Kalite"):
     st.stop()
 
+today = date.today()
 rows = storage.load_all()
+by = {r["kod"]: r for r in rows}
 ui.eksik_banner("Kalite", rows)
-sol, sag = st.columns([6, 6], gap="large")
 
-with sol:
-    f = st.segmented_control("Liste", ["Sonuç bekleyen", "NOK", "Tümü"], default="Sonuç bekleyen", label_visibility="collapsed")
-    q = st.text_input("Ara", placeholder="Kod, müşteri", label_visibility="collapsed")
-    if f == "NOK":
-        L = [r for r in rows if r.get("numune") == "NOK"]
-    elif f == "Tümü":
-        L = list(rows)
-    else:
-        L = [r for r in rows if (r.get("gelis") or r.get("durum") != "BİTMEDİ") and r.get("numune") != "OK"]
-    if q:
-        L = [r for r in L if q.upper() in f"{r['kod']} {r.get('musteri') or ''}".upper()]
-    L.sort(key=lambda r: r.get("gelis") or date.max)
-    import eksik as _eks
-    qk = st.query_params.get("kod")
-    if qk and st.session_state.get("ka_qk") != qk:
-        st.session_state["ka_sel"], st.session_state["ka_qk"] = qk, qk
-    st.caption(f"{len(L)} kalıp · kartı seçin")
-    if not L:
-        st.info("Bu listede kalıp yok.")
-    sel_kod = ui.kart_listesi(L, "ka_sel", date.today(), "ka",
-                              lambda r: sum(1 for e in _eks.kontrol(r) if e.bolum == _eks.KA and e.seviye != _eks.BILGI))
 
-with sag:
-    r = next((x for x in rows if x["kod"] == sel_kod), None)
-    if not r:
-        st.subheader("Kalıp seçin")
-        st.info("Soldaki listeden bir satır seçin.")
-        st.stop()
-    st.subheader(r["kod"])
-    ui.obj_head(r)
-    ui.test_zaman_cizelgesi(r)
-    ui.kalip_eksikleri(r, "Kalite")
-    if r.get("numune_termin"):
-        st.caption(f"Numune termini: {ui.fmt(r['numune_termin'])} (Teknik Ofis ve Kalıphane girer)")
-    if not r.get("gelis"):
-        st.warning("Kalıphane geliş tarihi girilmemiş. Önce kalıphane kaydı tamamlanmalı.")
+@st.dialog("Detaylı düzenle: Test 1-6 ve numune", width="large")
+def detay(r: dict):
     eski = r["testler"] or []
     with st.form(f"ts_{r['kod']}"):
         st.markdown("**Test üretim tarihi**")
@@ -92,10 +62,13 @@ with sag:
             store.update(r["kod"], {**v, "durum": durum, "ts_by": kisi, "ts_at": datetime.now(timezone.utc).isoformat()})
             store.log(r["kod"], "Kalite", kisi, {**v, "durum": durum})
             storage.refresh()
-            st.success(f"{r['kod']} güncellendi, durum: {durum}")
+            st.session_state["ilerlet_msg"] = f"{r['kod']} güncellendi, durum: {durum}"
+            if durum == "HAZIR":
+                st.session_state["ka_sel"] = None
+            st.rerun()
 
-    # ---- Pixera raporu (PDF)
-    st.markdown("---")
+
+def pixera(r: dict):
     st.markdown("**Pixera raporu (PDF)**")
     try:
         mevcut = store.raporlar(r["kod"])
@@ -145,3 +118,57 @@ with sag:
                     st.rerun()
                 except Exception as e:
                     st.error(f"Yüklenemedi: {str(e)[:300]}")
+
+
+A = {r["kod"]: ui.asama(r) for r in rows}
+a, b = st.columns([6, 5], vertical_alignment="center")
+with a:
+    f = st.segmented_control("Liste", ["Sonuç bekleyen", "NOK", "Gelmeyen", "Tamamlanan", "Tümü"], default="Sonuç bekleyen",
+                             label_visibility="collapsed", key="ka_filtre")
+q = b.text_input("Ara", placeholder="Kod, müşteri, firma", label_visibility="collapsed")
+F = {"NOK": lambda r: r.get("numune") == "NOK", "Gelmeyen": lambda r: A[r["kod"]] < 3,
+     "Tamamlanan": lambda r: A[r["kod"]] == 5, "Tümü": lambda r: True}.get(f, lambda r: A[r["kod"]] in (3, 4))
+L = [r for r in rows if F(r)]
+if q:
+    L = [r for r in L if q.upper() in f"{r['kod']} {r.get('musteri') or ''} {r.get('firma') or ''}".upper()]
+L.sort(key=lambda r: r.get("gelis") or date.max)
+
+qk = st.query_params.get("kod")
+if qk and st.session_state.get("ka_qk") != qk:
+    st.session_state["ka_sel"], st.session_state["ka_qk"] = qk, qk
+sel = st.session_state.get("ka_sel")
+say = {i: sum(1 for x in A.values() if x == i) for i in range(1, 6)}
+st.caption(f"{len(L)} kalıp listeleniyor · Test bekleyen {say[3]} · Sonuç bekleyen {say[4]} · "
+           f"NOK {sum(1 for r in rows if r.get('numune') == 'NOK')} · Tamamlanan {say[5]}")
+if sel in by and sel == st.session_state.get("ka_qk") and A[sel] < 5 and all(r["kod"] != sel for r in L):
+    L = [by[sel]] + L
+if not sel and (m := st.session_state.pop("ilerlet_msg", None)):
+    st.toast(m, icon="✅")
+
+st.markdown(ui.CARD_CSS, unsafe_allow_html=True)
+goster = st.session_state.get("ka_sel_n", 30)
+for r in L[:goster]:
+    secili = r["kod"] == sel
+    k1, k2 = st.columns([12, 2], vertical_alignment="center")
+    n_eks = sum(1 for e in _eks.kontrol(r, today) if e.bolum == _eks.KA and e.seviye != _eks.BILGI)
+    k1.markdown(ui.kalip_kart(r, today, secili, "tk", n_eks), unsafe_allow_html=True)
+    if k2.button("Kapat" if secili else "Aç", key=f"ka_sel_{r['kod']}", type="primary" if secili else "secondary",
+                 icon=":material/expand_less:" if secili else ":material/expand_more:", width="stretch"):
+        st.session_state["ka_sel"] = None if secili else r["kod"]
+        st.rerun()
+    if secili:
+        ilerlet.panel(r, store, kisi, bolum="ka")
+        if r.get("testler"):
+            ui.test_zaman_cizelgesi(r)
+        ui.kalip_eksikleri(r, "Kalite")
+        if r.get("numune_termin"):
+            st.caption(f"Numune termini: {ui.fmt(r['numune_termin'])}")
+        with st.container(border=True):
+            pixera(r)
+        if st.button("Detaylı düzenle (Test 1-6, OK/NOK)", key=f"ka_det_{r['kod']}", icon=":material/tune:", type="tertiary"):
+            detay(r)
+if len(L) > goster and st.button(f"Daha fazla göster ({len(L) - goster})", key="ka_more"):
+    st.session_state["ka_sel_n"] = goster + 30
+    st.rerun()
+if not L:
+    st.info("Bu filtrede kalıp yok.")
