@@ -1,6 +1,6 @@
 """Kalıphane Excel girişi: 'YENİ KALIP RAPORU.xlsx' ile aynı sütunlar, aynı sıra, tablo halinde.
 
-NO → NUMUNE TERMİN TARİHİ arası Teknik Ofis ve Kalıphane tarafından girilir. TEST 1-6 ve NUMUNE DURUMU
+NO → NUMUNE TERMİN TARİHİ arası Teknik Ofis ve Kalıphane tarafından girilir. TEST ve NUMUNE DURUMU
 Kalite'nin alanlarıdır; tabloda Excel'deki yerinde salt okunur görünür.
 """
 from __future__ import annotations
@@ -187,8 +187,8 @@ def ekran(rows: list[dict], store, kisi: str, bolum: str) -> None:
     with c6.popover("", icon=":material/help:", help="Nasıl girilir"):
         st.markdown("Excel raporuyla aynı sütunlar ve sıra (başlığın üstüne gelince tam Excel adı görünür). "
                     "Hücreye tıklayıp yazın, tarihte takvim açılır. Yeni kalıp için en alttaki boş satıra yazın. "
-                    "**Kaydet**'e basınca işlenir ve Durum sekmesine yansır. Gri sütunlar (İLERLEME, AŞAMA, UYARI, "
-                    "TEST 1-6, NUMUNE) salt okunur.")
+                    "**Kaydet**'e basınca işlenir ve Durum sekmesine yansır. Gri sütunlar (İLERLEME, AŞAMA, UYARI) salt okunur. "
+                    "Test tarihleri ve numune OK/NOK onayı Kalite sekmesinde girilir.")
 
     kosul = {"Açık": lambda r: A[r["kod"]] < 5, "Kayıtta": lambda r: A[r["kod"]] == 1,
              "Firmada": lambda r: A[r["kod"]] == 2, "ALBOND'da": lambda r: A[r["kod"]] in (3, 4),
@@ -207,7 +207,7 @@ def ekran(rows: list[dict], store, kisi: str, bolum: str) -> None:
         P = lambda r: [p.strip() for p in (r.get("pres") or "").split(",") if p.strip()]
         L = [r for r in L if (not P(r) if f_pres == "Boş" else len(P(r)) > 1 if f_pres == "Ortak" else f_pres in P(r))]
     L.sort(key=lambda r: (r.get("no") or 10**9))
-    df = _df(L)
+    df = _df(L).drop(columns=KALITE)  # Test ve numune onayı Kalite sekmesinde girilir
     df.insert(0, "UYARI", [_uyari(r, today, E.get(r["kod"], 0)) for r in L])
     df.insert(0, "AŞAMA", [ASAMA_AD[A[r["kod"]]] for r in L])
     df.insert(0, "İLERLEME", [A[r["kod"]] for r in L])
@@ -238,9 +238,6 @@ def ekran(rows: list[dict], store, kisi: str, bolum: str) -> None:
         "NUMUNE TERMİN TARİHİ": D("NUMUNE TERMİN TARİHİ"),
         "PRES": st.column_config.SelectboxColumn("PRES", options=presler.liste(rows) + [", ".join(presler.VARSAYILAN)],
                                                  help="Ortak kalıpsa iki presli seçenek", width=80),
-        **{t: st.column_config.DateColumn(t.replace("TEST ", "T"), format="DD.MM", disabled=True, width=58,
-                                          help=t + " · Kalite girer") for t in KALITE[:-1]},
-        "NUMUNE DURUMU": st.column_config.TextColumn("NUMUNE", disabled=True, width=70, help="NUMUNE DURUMU (OK / NOK) · Kalite"),
     }
     yeni_df = st.data_editor(df, key=ed_key, column_config=cfg, hide_index=True, num_rows="dynamic",
                              width="stretch", row_height=30, height=min(30 * (len(df) + 3) + 8, 470),
