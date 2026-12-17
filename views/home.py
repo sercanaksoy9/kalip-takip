@@ -49,6 +49,8 @@ def seviye(v, normal, dikkat, buyuk_iyi=True):
     return "n" if v <= normal else "d" if v <= dikkat else "a"
 
 
+ui.hero(rows)  # Kalıbın yolculuğu: sayfanın en üstünde
+
 c1, c2 = st.columns([4, 1], vertical_alignment="bottom")
 c1.markdown("## Genel Bakış")
 lead = k30["lead"] if k30["lead"] is not None else k["lead"]
@@ -103,9 +105,6 @@ for i in range(0, len(bolumler), 3):
     for c, (bas, don, val, bir, alt, dur, ik, sayfa) in zip(cs, bolumler[i:i + 3]):
         c.markdown(ui.kp_kart(bas, don, val, bir, "", None, alt, dur, ik), unsafe_allow_html=True)
         c.page_link(sayfa, label="Aç", icon=":material/arrow_forward:")
-
-st.markdown("#### Kalıp yaşam döngüsü")
-ui.hero(rows)
 
 with st.expander("Bölüm linkleri"):
     st.caption("Her bölüme kendi linkini gönderin. Uygulama adresinin sonuna aşağıdaki yolu ekleyin.")
