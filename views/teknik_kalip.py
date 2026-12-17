@@ -16,8 +16,8 @@ store = storage.get_store()
 kisi = BOLUM = "Teknik Ofis ve Kalıphane"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header(BOLUM, store.mode)
 st.title(BOLUM)
-st.caption("Kalıphane girişi **Excel giriş** sekmesinde, YENİ KALIP RAPORU ile aynı sütun ve sırayla yapılır. "
-           "**Durum** sekmesi kalıbın aşamasını (Kayıt → Firmada → ALBOND → Test → Onay) gösterir.")
+st.caption("İki sekmeden de giriş yapılır, ikisi aynı kaydı kullanır: **Excel giriş**te yazdığınız **Durum** sekmesine, "
+           "**Durum**da ilerlettiğiniz (Firmada, ALBOND) Excel tablosuna kaydettiğiniz anda yansır.")
 if not ui.gate("teknik-ofis", BOLUM):
     st.stop()
 
@@ -28,6 +28,7 @@ ui.eksik_banner(BOLUM, rows)
 if st.button("Verileri yenile", icon=":material/refresh:", type="tertiary",
              help="Liste 5 dakikada bir kendiliğinden yenilenir; başka bölümün girdiğini hemen görmek için basın."):
     storage.refresh()
+    st.session_state["xl_surum"] = st.session_state.get("xl_surum", 0) + 1
     st.rerun()
 musteriler = sorted({r["musteri"] for r in rows if r.get("musteri")})
 firmalar = sorted({r["firma"] for r in rows if r.get("firma")})
@@ -95,6 +96,7 @@ def yeni_kalip():
         store.log(v["kod"], BOLUM, kisi, {**{k: (x.isoformat() if isinstance(x, date) else x) for k, x in v.items()},
                                           "islem": "yeni kayıt"})
         storage.refresh()
+        st.session_state["xl_surum"] = st.session_state.get("xl_surum", 0) + 1
         st.session_state["tk_sel"] = v["kod"]
         st.session_state["ilerlet_msg"] = f"{v['kod']} kaydedildi (NO {sonraki_no}). Sıradaki adım: Firmada."
         st.rerun()
@@ -134,6 +136,7 @@ def detay(e: dict):
         store.log(e["kod"], BOLUM, kisi, {**{k: (x.isoformat() if isinstance(x, date) else x) for k, x in v.items()},
                                           "islem": "detaylı düzenleme"})
         storage.refresh()
+        st.session_state["xl_surum"] = st.session_state.get("xl_surum", 0) + 1
         st.session_state["ilerlet_msg"] = f"{e['kod']} güncellendi."
         st.rerun()
 

@@ -26,6 +26,7 @@ def _kaydet(store, r: dict, alanlar: dict, islem: str, kisi: str, kapat: bool = 
     log = {k: (v.isoformat() if isinstance(v, date) else v) for k, v in alanlar.items() if not k.endswith("_at")}
     store.log(r["kod"], BOLUM, kisi, {"islem": islem, **log})
     storage.refresh()
+    st.session_state["xl_surum"] = st.session_state.get("xl_surum", 0) + 1  # Excel giriş tablosu yeni veriyle açılsın
     st.session_state["ilerlet_msg"] = f"{r['kod']}: {islem}"
     if kapat:
         st.session_state["tk_sel"] = None
