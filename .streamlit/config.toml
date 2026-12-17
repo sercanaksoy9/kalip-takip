@@ -5,6 +5,9 @@ backgroundColor = "#f5f6f7"
 secondaryBackgroundColor = "#ffffff"
 textColor = "#1d2d3e"
 font = "sans serif"
+dataframeHeaderBackgroundColor = "#1f3a5f"
+dataframeHeaderTextColor = "#ffffff"
+dataframeBorderColor = "#c3ccd8"
 
 [client]
 toolbarMode = "minimal"

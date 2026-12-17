@@ -140,6 +140,13 @@ XL_CSS = """<style>
 .xl-kpi b{font-size:19px;font-weight:600;color:var(--c);line-height:1.3}
 .xl-kpi span{font-size:12px;color:#556b82}
 [data-testid=stDataFrame] [role=columnheader]{font-weight:700}
+.xl-sheet{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #1f3a5f;border-bottom:0;
+ border-top:4px solid #1f3a5f;padding:7px 12px;margin:0;font-size:13px;color:#1f3a5f}
+.st-key-xl_tablo [data-testid=stMarkdownContainer]{margin-bottom:0!important}
+.xl-sheet b{letter-spacing:.04em}.xl-sheet span:last-child{color:#556b82;margin-left:auto}
+.xl-ico{background:#1f3a5f;color:#fff;font-size:12px;border-radius:3px;padding:0 5px}
+.st-key-xl_tablo [data-testid=stDataFrame]>div,.st-key-xl_tablo [data-testid=stDataFrameResizable]{border-radius:0!important;border:1px solid #1f3a5f!important;
+ box-shadow:0 2px 6px rgb(15 40 80/.10)}
 </style>"""
 
 
@@ -239,9 +246,13 @@ def ekran(rows: list[dict], store, kisi: str, bolum: str) -> None:
         "PRES": st.column_config.SelectboxColumn("PRES", options=presler.liste(rows) + [", ".join(presler.VARSAYILAN)],
                                                  help="Ortak kalıpsa iki presli seçenek", width=80),
     }
-    yeni_df = st.data_editor(df, key=ed_key, column_config=cfg, hide_index=True, num_rows="dynamic",
-                             width="stretch", row_height=30, height=min(30 * (len(df) + 3) + 8, 470),
-                             disabled=VIS)
+    zebra = df.style.apply(lambda s: ["background-color:#f3f6fa" if i % 2 else "" for i in range(len(s))], axis=0)
+    with st.container(key="xl_tablo", gap=None):
+        st.markdown(f'<div class="xl-sheet"><span class="xl-ico">▦</span><b>YENİ KALIP RAPORU</b>'
+                    f'<span>Teknik Ofis ve Kalıphane girişi · {len(df)} satır</span></div>', unsafe_allow_html=True)
+        yeni_df = st.data_editor(zebra, key=ed_key, column_config=cfg, hide_index=True, num_rows="dynamic",
+                                 width="stretch", row_height=30, height=min(30 * (len(df) + 3) + 8, 470),
+                                 disabled=VIS)
     durum = st.session_state.get(ed_key, {})
     n_deg = len(durum.get("edited_rows", {})) + len([x for x in durum.get("added_rows", []) if any(x.values())])
     n_sil = len(durum.get("deleted_rows", []))
