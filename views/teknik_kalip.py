@@ -4,6 +4,7 @@ from datetime import date, datetime, timezone
 import streamlit as st
 
 import eksik as _eks
+import excel_giris
 import ilerlet
 import kpi
 import presler
@@ -15,8 +16,8 @@ store = storage.get_store()
 kisi = BOLUM = "Teknik Ofis ve Kalıphane"  # kayıtlarda giren olarak bölüm adı tutulur
 ui.header(BOLUM, store.mode)
 st.title(BOLUM)
-st.caption("Kartın altındaki sıradaki adıma tıklayın: Firmada → ALBOND. Test ve Onay Kalite ekranında girilir. "
-           "Yeni kalıp için “Yeni kalıp”, düzeltme için kartın ⋮ menüsü.")
+st.caption("Kalıphane girişi **Excel giriş** sekmesinde, YENİ KALIP RAPORU ile aynı sütun ve sırayla yapılır. "
+           "**Durum** sekmesi kalıbın aşamasını (Kayıt → Firmada → ALBOND → Test → Onay) gösterir.")
 if not ui.gate("teknik-ofis", BOLUM):
     st.stop()
 
@@ -183,4 +184,8 @@ def liste():
         st.info("Bu filtrede kalıp yok.")
 
 
-liste()
+t_excel, t_durum = st.tabs([":material/table_chart: Excel giriş", ":material/linear_scale: Durum (akış)"])
+with t_excel:
+    excel_giris.ekran(rows, store, kisi, BOLUM)
+with t_durum:
+    liste()
