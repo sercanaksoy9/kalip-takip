@@ -113,7 +113,7 @@ def degisiklikler(df, yeni_df, durum: dict, rows: list[dict], today: date):
                 guncel.append((eski["kod"], fark))
     for i in range(len(df), len(yeni_df)):
         row = yeni_df.iloc[i]
-        if row.drop(labels=["NO"]).isna().all() or all(str(x).strip() in ("", "None", "nan", "NaT") for x in row.drop(labels=["NO"])):
+        if row.drop(labels=["NO"] + [c for c in VIS if c in row.index]).isna().all() or all(str(x).strip() in ("", "None", "nan", "NaT") for x in row.drop(labels=["NO"] + [c for c in VIS if c in row.index])):
             continue
         v = _satir(row)
         v["pres"] = _deger("pres", row.get("PRES"))
@@ -128,44 +128,123 @@ def degisiklikler(df, yeni_df, durum: dict, rows: list[dict], today: date):
     return guncel, yeniler, hatalar
 
 
+ASAMA_AD = {1: "📄 Kayıt", 2: "🏭 Firmada", 3: "🅰️ ALBOND", 4: "🧪 Test", 5: "✅ Onay"}
+VIS = ["İLERLEME", "AŞAMA", "UYARI"]  # salt okunur görsel sütunlar (kayda girmez)
+KISA = {"KALIP ONAY TARİHİ": "ONAY", "TEKNİK OFİS İŞLEM TARİHİ": "TO İŞLEM", "MÜŞTERİ": "MÜŞTERİ",
+        "KALIP KODU": "KALIP KODU", "YAPAN FİRMA": "FİRMA", "YAPILIŞ NEDENİ": "NEDEN", "KALIP EBATI": "EBAT",
+        "BOLSTER": "BOLSTER", "KALIP DURUMU": "DURUM", "KALIP TERMİNİ": "TERMİN", "GELİŞ TARİHİ": "GELİŞ",
+        "NUMUNE TERMİN TARİHİ": "NUMUNE TERMİN"}
+XL_CSS = """<style>
+.xl-kpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:2px 0 10px}
+.xl-kpi div{background:#fff;border:1px solid #e5e9f0;border-left:4px solid var(--c);border-radius:8px;padding:4px 10px;display:flex;align-items:baseline;gap:8px}
+.xl-kpi b{font-size:19px;font-weight:600;color:var(--c);line-height:1.3}
+.xl-kpi span{font-size:12px;color:#556b82}
+[data-testid=stDataFrame] [role=columnheader]{font-weight:700}
+</style>"""
+
+
+def _uyari(r: dict, today: date, n_eks: int) -> str:
+    t = r.get("termin")
+    if t and not r.get("gelis") and r.get("durum") != "HAZIR" and t < today:
+        return f"⏰ {(today - t).days} gün geçti"
+    if n_eks:
+        return f"✎ {n_eks} eksik"
+    return ""
+
+
 def ekran(rows: list[dict], store, kisi: str, bolum: str) -> None:
+    import eksik
     today = date.today()
-    st.caption("Excel raporuyla aynı sütunlar ve sıra. Hücreye tıklayıp yazın, tarih hücrelerinde takvim açılır. "
-               "Yeni kalıp için tablonun en altındaki boş satıra yazın. Değişiklikler **Kaydet**'e basınca işlenir. "
-               "Gri sütunlar (TEST 1-6, NUMUNE DURUMU) Kalite'nin, burada sadece görünür.")
-    a, b, c = st.columns([4, 4, 3], vertical_alignment="center")
-    with a:
-        f = st.segmented_control("Gösterim", ["Açık kalıplar", "Tümü"], default="Açık kalıplar",
-                                 label_visibility="collapsed", key="xl_filtre")
-    q = b.text_input("Ara", placeholder="Kod, müşteri, firma", label_visibility="collapsed", key="xl_ara")
-    L = [r for r in rows if f == "Tümü" or r.get("durum") != "HAZIR"]
+    st.markdown(XL_CSS, unsafe_allow_html=True)
+    A = {r["kod"]: ui.asama(r) for r in rows}
+    E: dict[str, int] = {}
+    for e in eksik.tum(rows, today, eksik.TK):
+        if e.seviye != eksik.BILGI:
+            E[e.kod] = E.get(e.kod, 0) + 1
+    gec = lambda r: bool(r.get("termin") and not r.get("gelis") and r.get("durum") != "HAZIR" and r["termin"] < today)
+    acik = [r for r in rows if A[r["kod"]] < 5]
+    sayi = {"Açık": len(acik), "Kayıtta": sum(A[r["kod"]] == 1 for r in rows), "Firmada": sum(A[r["kod"]] == 2 for r in rows),
+            "ALBOND'da": sum(A[r["kod"]] in (3, 4) for r in rows), "Termini geçen": sum(gec(r) for r in rows),
+            "Eksikli": sum(1 for r in acik if E.get(r["kod"])), "Tümü": len(rows)}
+    renk = {"Açık": "#0a3d7a", "Kayıtta": "#6a7d93", "Firmada": "#e76500", "ALBOND'da": "#0064d9",
+            "Termini geçen": "#bb0000", "Eksikli": "#a35a00"}
+    st.markdown('<div class="xl-kpi">' + "".join(
+        f'<div style="--c:{renk[k]}"><b>{sayi[k]}</b><span>{ui.esc(k)}</span></div>' for k in renk) + "</div>",
+        unsafe_allow_html=True)
+
+    # --- Filtre ve arama
+    secenek = list(sayi)
+    f = st.segmented_control("Gösterim", secenek, default="Açık", 
+                             label_visibility="collapsed", key="xl_filtre") or "Açık"
+    c1, c2, c3, c4, c5, c6 = st.columns([3, 2, 2, 2, 1.4, 0.6], vertical_alignment="center")
+    q = c1.text_input("Ara", placeholder="🔍 Kod, müşteri, firma, ebat", key="xl_ara", label_visibility="collapsed")
+    uniq = lambda alan: sorted({str(r.get(alan)) for r in rows if r.get(alan)})
+    f_firma = c2.multiselect("Firma", uniq("firma"), placeholder="Firma: tümü", key="xl_ffirma", label_visibility="collapsed")
+    f_mus = c3.multiselect("Müşteri", uniq("musteri"), placeholder="Müşteri: tümü", key="xl_fmus", label_visibility="collapsed")
+    f_ned = c4.multiselect("Neden", rules.NEDENLER, placeholder="Neden: tümü", key="xl_fned", label_visibility="collapsed")
+    f_pres = c5.selectbox("Pres", ["Tümü"] + presler.VARSAYILAN + ["Ortak", "Boş"], key="xl_fpres", label_visibility="collapsed",
+                           format_func=lambda x: "Pres: tümü" if x == "Tümü" else f"Pres: {x}")
+    with c6.popover("", icon=":material/help:", help="Nasıl girilir"):
+        st.markdown("Excel raporuyla aynı sütunlar ve sıra (başlığın üstüne gelince tam Excel adı görünür). "
+                    "Hücreye tıklayıp yazın, tarihte takvim açılır. Yeni kalıp için en alttaki boş satıra yazın. "
+                    "**Kaydet**'e basınca işlenir ve Durum sekmesine yansır. Gri sütunlar (İLERLEME, AŞAMA, UYARI, "
+                    "TEST 1-6, NUMUNE) salt okunur.")
+
+    kosul = {"Açık": lambda r: A[r["kod"]] < 5, "Kayıtta": lambda r: A[r["kod"]] == 1,
+             "Firmada": lambda r: A[r["kod"]] == 2, "ALBOND'da": lambda r: A[r["kod"]] in (3, 4),
+             "Termini geçen": gec, "Eksikli": lambda r: A[r["kod"]] < 5 and E.get(r["kod"]), "Tümü": lambda r: True}[f]
+    L = [r for r in rows if kosul(r)]
     if q:
-        L = [r for r in L if q.upper() in f"{r['kod']} {r.get('musteri') or ''} {r.get('firma') or ''}".upper()]
+        Q = q.upper()
+        L = [r for r in L if Q in f"{r['kod']} {r.get('musteri') or ''} {r.get('firma') or ''} {r.get('ebat') or ''}".upper()]
+    if f_firma:
+        L = [r for r in L if r.get("firma") in f_firma]
+    if f_mus:
+        L = [r for r in L if r.get("musteri") in f_mus]
+    if f_ned:
+        L = [r for r in L if r.get("neden") in f_ned]
+    if f_pres != "Tümü":
+        P = lambda r: [p.strip() for p in (r.get("pres") or "").split(",") if p.strip()]
+        L = [r for r in L if (not P(r) if f_pres == "Boş" else len(P(r)) > 1 if f_pres == "Ortak" else f_pres in P(r))]
     L.sort(key=lambda r: (r.get("no") or 10**9))
     df = _df(L)
+    df.insert(0, "UYARI", [_uyari(r, today, E.get(r["kod"], 0)) for r in L])
+    df.insert(0, "AŞAMA", [ASAMA_AD[A[r["kod"]]] for r in L])
+    df.insert(0, "İLERLEME", [A[r["kod"]] for r in L])
+    st.caption(f"{len(L)} kalıp listeleniyor" + (" · filtre uygulandı" if (q or f_firma or f_mus or f_ned or f_pres != "Tümü") else ""))
     surum = st.session_state.setdefault("xl_surum", 0)
-    ed_key = f"xl_ed_{surum}_{f}_{q}"
+    ed_key = "xl_ed_" + str(abs(hash((surum, f, q, tuple(f_firma), tuple(f_mus), tuple(f_ned), f_pres))))
+    D = lambda b, **k: st.column_config.DateColumn(KISA[b], format="DD.MM.YY", help=b + (" · " + k.pop("h") if "h" in k else ""),
+                                                  width=92, **k)
+    T = lambda b, h="", **k: st.column_config.TextColumn(KISA[b], help=b + (" · " + h if h else ""), **k)
     cfg = {
-        "NO": st.column_config.NumberColumn("NO", disabled=True, help="Yeni satırda otomatik verilir", width=50),
-        "KALIP ONAY TARİHİ": st.column_config.DateColumn(format="DD.MM.YYYY", width=135),
-        "TEKNİK OFİS İŞLEM TARİHİ": st.column_config.DateColumn(format="DD.MM.YYYY", help="Zorunlu", width=135),
-        "MÜŞTERİ": st.column_config.TextColumn(help="Zorunlu"),
-        "KALIP KODU": st.column_config.TextColumn(help="A01106 veya A00423-1. Kayıtlı kalıpta değiştirilemez."),
-        "YAPAN FİRMA": st.column_config.TextColumn(help="Müşteri kalıbı değilse, kalıp dışarı gidince"),
-        "YAPILIŞ NEDENİ": st.column_config.SelectboxColumn(options=rules.NEDENLER, help="Zorunlu"),
-        "KALIP EBATI": st.column_config.TextColumn(help="Çap X paket boyu X göz, ör. 260X160X2"),
-        "KALIP DURUMU": st.column_config.SelectboxColumn(options=rules.DURUMLAR, default="BİTMEDİ"),
-        "KALIP TERMİNİ": st.column_config.DateColumn(format="DD.MM.YYYY", width=135),
-        "GELİŞ TARİHİ": st.column_config.DateColumn(format="DD.MM.YYYY", width=135),
-        "NUMUNE TERMİN TARİHİ": st.column_config.DateColumn(format="DD.MM.YYYY", width=135),
-        "PRES": st.column_config.SelectboxColumn(options=presler.liste(rows) + [", ".join(presler.VARSAYILAN)],
-                                                 help="Ortak kalıpsa iki presli seçenek"),
-        **{t: st.column_config.DateColumn(format="DD.MM.YYYY", disabled=True, width=90) for t in KALITE[:-1]},
-        "NUMUNE DURUMU": st.column_config.TextColumn("NUMUNE DURUMU (OK / NOK)", disabled=True),
+        "İLERLEME": st.column_config.ProgressColumn("İLERLEME", min_value=0, max_value=5, format="%d/5", width=80,
+                                                    pinned=True, help="Kayıt → Firmada → ALBOND → Test → Onay"),
+        "AŞAMA": st.column_config.TextColumn("AŞAMA", disabled=True, width=105, pinned=True),
+        "UYARI": st.column_config.TextColumn("UYARI", disabled=True, width=110, help="Termin aşımı veya bu bölümün eksik alanı"),
+        "NO": st.column_config.NumberColumn("NO", disabled=True, help="Yeni satırda otomatik verilir", width=45),
+        "KALIP ONAY TARİHİ": D("KALIP ONAY TARİHİ"),
+        "TEKNİK OFİS İŞLEM TARİHİ": D("TEKNİK OFİS İŞLEM TARİHİ", h="Zorunlu"),
+        "MÜŞTERİ": T("MÜŞTERİ", "Zorunlu", width=110),
+        "KALIP KODU": T("KALIP KODU", "A01106 veya A00423-1. Kayıtlı kalıpta değiştirilemez.", width=95, pinned=True),
+        "YAPAN FİRMA": T("YAPAN FİRMA", "Müşteri kalıbı değilse, kalıp dışarı gidince", width=100),
+        "YAPILIŞ NEDENİ": st.column_config.SelectboxColumn("NEDEN", options=rules.NEDENLER, help="YAPILIŞ NEDENİ · Zorunlu", width=110),
+        "KALIP EBATI": T("KALIP EBATI", "Çap X paket boyu X göz, ör. 260X160X2", width=90),
+        "BOLSTER": T("BOLSTER", width=90),
+        "KALIP DURUMU": st.column_config.SelectboxColumn("DURUM", options=rules.DURUMLAR, default="BİTMEDİ",
+                                                         help="KALIP DURUMU", width=85),
+        "KALIP TERMİNİ": D("KALIP TERMİNİ"),
+        "GELİŞ TARİHİ": D("GELİŞ TARİHİ"),
+        "NUMUNE TERMİN TARİHİ": D("NUMUNE TERMİN TARİHİ"),
+        "PRES": st.column_config.SelectboxColumn("PRES", options=presler.liste(rows) + [", ".join(presler.VARSAYILAN)],
+                                                 help="Ortak kalıpsa iki presli seçenek", width=80),
+        **{t: st.column_config.DateColumn(t.replace("TEST ", "T"), format="DD.MM", disabled=True, width=58,
+                                          help=t + " · Kalite girer") for t in KALITE[:-1]},
+        "NUMUNE DURUMU": st.column_config.TextColumn("NUMUNE", disabled=True, width=70, help="NUMUNE DURUMU (OK / NOK) · Kalite"),
     }
-    st.markdown("<style>[data-testid=stDataFrame] [role=columnheader]{font-weight:700}</style>", unsafe_allow_html=True)
     yeni_df = st.data_editor(df, key=ed_key, column_config=cfg, hide_index=True, num_rows="dynamic",
-                             width="stretch", height=min(38 * (len(df) + 3), 640))
+                             width="stretch", row_height=30, height=min(30 * (len(df) + 3) + 8, 470),
+                             disabled=VIS)
     durum = st.session_state.get(ed_key, {})
     n_deg = len(durum.get("edited_rows", {})) + len([x for x in durum.get("added_rows", []) if any(x.values())])
     n_sil = len(durum.get("deleted_rows", []))
